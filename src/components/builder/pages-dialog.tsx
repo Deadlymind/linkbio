@@ -148,9 +148,9 @@ export function PagesDialog({ doc, store, open, onOpenChange }: { doc: PageDoc; 
                 <li key={p.id} className={cn("flex items-center gap-3 p-2.5", p.id === doc.id && "bg-brand-soft/50")}>
                   <span className="size-3 shrink-0 rounded-full ring-1 ring-black/10" style={{ background: p.accent }} aria-hidden="true" />
                   <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-medium" dir="auto">
-                      {p.name}
-                      {p.id === doc.id ? <span className="ml-2 rounded-full bg-brand px-1.5 py-0.5 text-[10px] font-medium text-brand-foreground">Open</span> : null}
+                    <p className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-sm font-medium">
+                      <span className="max-w-full min-w-0 truncate" dir="auto">{p.name}</span>
+                      {p.id === doc.id ? <span className="shrink-0 rounded-full bg-brand px-1.5 py-0.5 text-[10px] font-medium text-brand-foreground">Open</span> : null}
                     </p>
                     <p className="text-xs text-muted-foreground">
                       {p.blocks} block{p.blocks === 1 ? "" : "s"} · edited {timeAgo(p.updatedAt)}
