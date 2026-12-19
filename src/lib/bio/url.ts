@@ -81,6 +81,10 @@ export function checkUrl(input: string, opts: { webOnly?: boolean } = {}): UrlCh
     };
   }
   if (WEB.includes(url.protocol)) {
+    // A space belongs in the path or the query, never in the domain ("exam ple.com"): browsers turn it into %20 there.
+    if (/%20|\s/.test(url.hostname)) {
+      return { ok: false, reason: "invalid", message: "This link is not valid. Check for typos." };
+    }
     if (!url.hostname || (!url.hostname.includes(".") && url.hostname !== "localhost")) {
       return { ok: false, reason: "invalid", message: "The address needs a domain, like example.com." };
     }
