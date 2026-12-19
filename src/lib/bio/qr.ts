@@ -1,0 +1,79 @@
+import qrcode from "qrcode-generator";
+
+export interface QrOptions {
+  /** Dark module colour. */
+  fg: string;
+  bg: string;
+  /** Error correction: higher survives more damage but makes a denser code. */
+  level: "L" | "M" | "Q" | "H";
+  dots: "square" | "round";
+}
+
+export interface QrResult {
+  svg: string;
+  modules: number;
+}
+
+const QUIET = 4;
+
+/** Builds a QR code as a standalone SVG string. Returns null when the text is too long. */
+export function makeQr(text: string, opts: QrOptions): QrResult | null {
+  try {
+    const qr = qrcode(0, opts.level);
+    // Feed UTF-8 bytes: the library keeps only the low byte of each character.
+    const utf8 = Array.from(new TextEncoder().encode(text), (b) => String.fromCharCode(b)).join("");
+    qr.addData(utf8, "Byte");
+    qr.make();
+    const n = qr.getModuleCount();
+    const size = n + QUIET * 2;
+    let shapes = "";
+    if (opts.dots === "round") {
+      for (let r = 0; r < n; r++) {
+        for (let c = 0; c < n; c++) {
+          if (!qr.isDark(r, c)) continue;
+          // Finder patterns stay square so every scanner locks on.
+          const finder = (r < 7 && c < 7) || (r < 7 && c >= n - 7) || (r >= n - 7 && c < 7);
+          shapes += finder
+            ? `<rect x="${c + QUIET}" y="${r + QUIET}" width="1" height="1"/>`
+            : `<circle cx="${c + QUIET + 0.5}" cy="${r + QUIET + 0.5}" r="0.46"/>`;
+        }
+      }
+    } else {
+      let d = "";
+      for (let r = 0; r < n; r++) {
+        let run = 0;
+        for (let c = 0; c <= n; c++) {
+          if (c < n && qr.isDark(r, c)) run++;
+          else if (run) {
+            d += `M${c - run + QUIET} ${r + QUIET}h${run}v1h-${run}z`;
+            run = 0;
+          }
+        }
+      }
+      shapes = `<path d="${d}"/>`;
+    }
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${size} ${size}" width="${size * 8}" height="${size * 8}" shape-rendering="${opts.dots === "round" ? "geometricPrecision" : "crispEdges"}"><rect width="${size}" height="${size}" fill="${opts.bg}"/><g fill="${opts.fg}">${shapes}</g></svg>`;
+    return { svg, modules: n };
+  } catch {
+    return null;
+  }
+}
+
+/** Rasterises the SVG to a PNG blob at the given pixel size. */
+export function qrToPng(svg: string, pixels: number): Promise<Blob> {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => {
+      const canvas = document.createElement("canvas");
+      canvas.width = pixels;
+      canvas.height = pixels;
+      const ctx = canvas.getContext("2d");
+      if (!ctx) return reject(new Error("Canvas is not available"));
+      ctx.imageSmoothingEnabled = false;
+      ctx.drawImage(img, 0, 0, pixels, pixels);
+      canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error("Could not create the PNG"))), "image/png");
+    };
+    img.onerror = () => reject(new Error("Could not draw the QR code"));
+    img.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+  });
+}
