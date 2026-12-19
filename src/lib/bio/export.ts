@@ -108,7 +108,8 @@ export function slugify(value: string, fallback = "page"): string {
 export async function exportZip(doc: PageDoc): Promise<ZipExport> {
   const files: Record<string, Uint8Array> = {};
   const paths = new Map<string, string>();
-  const used = usedAssetIds(doc);
+  // Pictures of hidden blocks stay out of the ZIP, like the blocks themselves.
+  const used = usedAssetIds({ ...doc, blocks: doc.blocks.filter((b) => b.visible) });
   let n = 0;
   for (const id of used) {
     const a = doc.assets[id];

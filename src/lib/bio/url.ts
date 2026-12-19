@@ -20,7 +20,17 @@ const JUNK = /[\u0000-\u0020\u007f-\u009f\u200b-\u200f\u2028-\u202f\ufeff]/g;
 
 const EMAIL = /^[^\s@<>"']+@[^\s@<>"']+\.[^\s@<>"']{2,}$/;
 const PHONE = /^\+?[\d\s().-]{6,24}$/;
-const DOMAIN = /^(localhost|([a-z0-9-]+\.)+[a-z]{2,})(:\d+)?([/?#].*)?$/i;
+/** Letters of any script, so münchen.de and пример.рф work without typing https://. */
+const DOMAIN = /^(localhost|([\p{L}\p{N}-]+\.)+\p{L}{2,})(:\d+)?([/?#].*)?$/iu;
+/** Like JUNK but keeps ordinary spaces, which belong in a link as %20 ("my file.pdf", "text=Hello there"). */
+const CONTROL = /[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\ufeff]/g;
+const decode = (s: string) => {
+  try {
+    return decodeURIComponent(s);
+  } catch {
+    return "";
+  }
+};
 
 export function checkUrl(input: string, opts: { webOnly?: boolean } = {}): UrlCheck {
   const raw = (input ?? "").trim();
@@ -29,26 +39,28 @@ export function checkUrl(input: string, opts: { webOnly?: boolean } = {}): UrlCh
   let note: string | undefined;
 
   const squeezed = raw.replace(JUNK, "");
+  const kept = raw.replace(CONTROL, "");
   const schemeMatch = /^([a-z][a-z0-9+.-]*):/i.exec(squeezed);
   const looksLikeHostPort = schemeMatch && /^[a-z0-9.-]+:\d+(\/|$)/i.test(squeezed) && squeezed.includes(".");
 
   if (!schemeMatch || looksLikeHostPort) {
-    if (EMAIL.test(raw) && !opts.webOnly) {
+    // tiktok.com/@john.doe has an @ and a dot too, but a slash before the @ means it is a web address.
+    if (EMAIL.test(raw) && !raw.slice(0, raw.indexOf("@")).includes("/") && !opts.webOnly) {
       candidate = `mailto:${raw}`;
       note = "Treated as an email address.";
     } else if (PHONE.test(raw) && !opts.webOnly) {
       candidate = `tel:${raw.replace(/[^\d+]/g, "")}`;
       note = "Treated as a phone number.";
     } else if (squeezed.startsWith("//")) {
-      candidate = `https:${squeezed}`;
+      candidate = `https:${kept}`;
     } else if (DOMAIN.test(squeezed)) {
-      candidate = `https://${squeezed}`;
+      candidate = `https://${kept}`;
       note = "https:// will be added.";
     } else {
       return { ok: false, reason: "invalid", message: "This does not look like a link. Try https://example.com" };
     }
   } else {
-    candidate = squeezed.startsWith("mailto:") || squeezed.startsWith("tel:") || squeezed.startsWith("sms:") ? raw.replace(/^\s+/, "") : squeezed;
+    candidate = squeezed.startsWith("mailto:") || squeezed.startsWith("tel:") || squeezed.startsWith("sms:") ? raw.replace(/^\s+/, "") : kept;
   }
 
   let url: URL;
@@ -76,7 +88,7 @@ export function checkUrl(input: string, opts: { webOnly?: boolean } = {}): UrlCh
       return { ok: false, reason: "invalid", message: "Links with a user name or password in them are not allowed." };
     }
   }
-  if (url.protocol === "mailto:" && !EMAIL.test(decodeURIComponent(url.pathname.split(",")[0] ?? ""))) {
+  if (url.protocol === "mailto:" && !EMAIL.test(decode(url.pathname.split(",")[0] ?? ""))) {
     return { ok: false, reason: "invalid", message: "The email address is not valid." };
   }
   if ((url.protocol === "tel:" || url.protocol === "sms:") && !/\d{3,}/.test(url.pathname)) {
@@ -184,7 +196,7 @@ export function prettyUrl(input: string): string {
   if (!href) return input.trim();
   try {
     const u = new URL(href);
-    if (u.protocol === "mailto:" || u.protocol === "tel:" || u.protocol === "sms:") return decodeURIComponent(u.pathname);
+    if (u.protocol === "mailto:" || u.protocol === "tel:" || u.protocol === "sms:") return decode(u.pathname) || u.pathname;
     return (u.hostname.replace(/^www\./, "") + u.pathname).replace(/\/$/, "");
   } catch {
     return input.trim();

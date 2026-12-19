@@ -132,12 +132,20 @@ export function ColorField({ label, value, onChange }: { label: string; value: s
           onChange={(e) => {
             const v = e.target.value.trim();
             const withHash = v.startsWith("#") ? v : `#${v}`;
-            if (isHex(withHash)) {
+            // Only a full six-digit colour is applied while typing. A three-digit one (#1a2) is also valid,
+            // but applying it mid-word refilled the box to #11AA22 and blocked the rest of the typing.
+            if (/^#[0-9a-f]{6}$/i.test(withHash)) {
               setDraft(null);
               onChange(cleanHex(withHash, value));
             } else setDraft(v);
           }}
-          onBlur={() => setDraft(null)}
+          onBlur={() => {
+            if (draft !== null) {
+              const withHash = draft.startsWith("#") ? draft : `#${draft}`;
+              if (isHex(withHash)) onChange(cleanHex(withHash, value));
+            }
+            setDraft(null);
+          }}
         />
       </div>
     </Field>
@@ -218,7 +226,7 @@ function toLocalInput(iso: string): string {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return "";
   const pad = (n: number) => String(n).padStart(2, "0");
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  return `${String(d.getFullYear()).padStart(4, "0")}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
 
 export function DateTimeField({ label, value, onChange, hint, error, clearable }: { label: string; value: string; onChange: (iso: string) => void; hint?: ReactNode; error?: ReactNode; clearable?: boolean }) {

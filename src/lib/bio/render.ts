@@ -463,7 +463,10 @@ function renderBlock(ctx: Ctx, b: Block): string {
 }
 
 function defaultFavicon(doc: PageDoc): string {
-  const letter = (doc.profile.name.trim() || pageTitle(doc)).replace(/^@/, "").slice(0, 1).toUpperCase() || "•";
+  // The first whole character: cutting an emoji or a fancy letter in half leaves a broken character that
+  // encodeURIComponent refuses, which used to crash the builder on every visit.
+  const first = Array.from((doc.profile.name.trim() || pageTitle(doc)).replace(/^@/, ""))[0] ?? "";
+  const letter = first.toUpperCase() || "•";
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="16" fill="${doc.theme.colors.accent}"/><text x="32" y="44" text-anchor="middle" font-family="system-ui,sans-serif" font-size="36" font-weight="700" fill="${readableOn(doc.theme.colors.accent)}">${esc(letter)}</text></svg>`;
   return `data:image/svg+xml,${encodeURIComponent(svg)}`;
 }

@@ -45,8 +45,8 @@ function iso(v: unknown): string {
 
 const MIMES = ["image/png", "image/jpeg", "image/webp", "image/gif", "image/svg+xml"] as const;
 const DATA_URL = /^data:(image\/(?:png|jpeg|webp|gif|svg\+xml));base64,([A-Za-z0-9+/]+={0,2})$/;
-/** 6 MB of base64 per image is far more than the editor ever produces. */
-const MAX_ASSET = 6_000_000;
+/** A 1920 px transparent PNG kept as PNG can reach well past 6 MB of base64; anything over the limit is dropped on load. */
+const MAX_ASSET = 20_000_000;
 
 function asset(v: unknown, key: string): Asset | null {
   const a = obj(v);
