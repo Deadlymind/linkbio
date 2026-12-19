@@ -8,7 +8,9 @@ import { encodeImage } from "@/lib/bio/images";
 import type { Asset, AvatarShape } from "@/lib/bio/types";
 import { cn } from "@/lib/utils";
 
-const VIEW = 264;
+/** Largest crop area. On a narrow phone it shrinks so that it fits the dialog with its ring. */
+const MAX_VIEW = 264;
+const viewSize = () => (typeof window === "undefined" ? MAX_VIEW : Math.max(160, Math.min(MAX_VIEW, window.innerWidth - 72)));
 
 const SHAPE_CLASS: Record<AvatarShape, string> = {
   circle: "rounded-full",
@@ -30,28 +32,30 @@ export function AvatarCropper({ image, name, shape, onCancel, onApply }: {
 }) {
   const iw = image.naturalWidth;
   const ih = image.naturalHeight;
-  const base = VIEW / Math.min(iw, ih);
+  // Measured once, when the dialog opens: the dialog is 2rem narrower than the screen and has 1rem of padding.
+  const [view] = useState(viewSize);
+  const base = view / Math.min(iw, ih);
   const [zoom, setZoom] = useState(1);
-  const [pos, setPos] = useState({ x: (VIEW - iw * base) / 2, y: (VIEW - ih * base) / 2 });
+  const [pos, setPos] = useState({ x: (view - iw * base) / 2, y: (view - ih * base) / 2 });
   const drag = useRef<{ px: number; py: number; x: number; y: number } | null>(null);
 
   const clamp = (x: number, y: number, z: number) => {
     const w = iw * base * z;
     const h = ih * base * z;
-    return { x: Math.min(0, Math.max(VIEW - w, x)), y: Math.min(0, Math.max(VIEW - h, y)) };
+    return { x: Math.min(0, Math.max(view - w, x)), y: Math.min(0, Math.max(view - h, y)) };
   };
 
   const changeZoom = (next: number) => {
     // Keep the centre of the view fixed while zooming.
     const k = next / zoom;
-    const cx = VIEW / 2;
+    const cx = view / 2;
     setPos((p) => clamp(cx - (cx - p.x) * k, cx - (cx - p.y) * k, next));
     setZoom(next);
   };
 
   const apply = () => {
     const s = base * zoom;
-    const side = VIEW / s;
+    const side = view / s;
     const out = Math.min(512, Math.round(side));
     onApply(encodeImage(image, "avatar", name, { x: -pos.x / s, y: -pos.y / s, w: side, h: side }, { w: Math.max(96, out), h: Math.max(96, out) }));
   };
@@ -69,7 +73,7 @@ export function AvatarCropper({ image, name, shape, onCancel, onApply }: {
             tabIndex={0}
             aria-label="Crop area. Use the arrow keys to move the picture."
             className={cn("bg-checker relative touch-none overflow-hidden ring-2 ring-brand ring-offset-2 ring-offset-background outline-none focus-visible:ring-4", SHAPE_CLASS[shape])}
-            style={{ width: VIEW, height: VIEW, cursor: "grab" }}
+            style={{ width: view, height: view, cursor: "grab" }}
             onPointerDown={(e) => {
               e.currentTarget.setPointerCapture(e.pointerId);
               drag.current = { px: e.clientX, py: e.clientY, x: pos.x, y: pos.y };
