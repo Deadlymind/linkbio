@@ -1,5 +1,7 @@
 # LinkBio
 
+**Live site: [linkbio.deadlymind.com](https://linkbio.deadlymind.com)**
+
 A free link-in-bio page builder that exports a standalone page you host yourself. It runs entirely in the browser. There is no backend, database, authentication, analytics or paid API: pages are built, saved and exported on the user's device.
 
 ## Features
