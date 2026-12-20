@@ -144,7 +144,7 @@ export const THEMES: ThemePreset[] = [
     name: "Lagoon",
     blurb: "Teal depths with seafoam soft buttons",
     theme: make("lagoon", {
-      background: { type: "gradient", color: "#06444f", gradient: { kind: "radial", angle: 0, from: "#0f6d78", via: null, to: "#04303a" } },
+      background: { type: "gradient", color: "#06444f", gradient: { kind: "radial", angle: 0, from: "#0c5f69", via: null, to: "#04303a" } },
       colors: { text: "#e6fbf7", accent: "#7df0d6", buttonBg: "#7df0d6", buttonText: "#e6fbf7", shadow: "#021e25" },
       button: { style: "soft", shape: "rounded" },
       fonts: { heading: "manrope", body: "manrope" },

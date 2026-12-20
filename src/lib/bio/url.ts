@@ -95,7 +95,8 @@ export function checkUrl(input: string, opts: { webOnly?: boolean } = {}): UrlCh
   if (url.protocol === "mailto:" && !EMAIL.test(decode(url.pathname.split(",")[0] ?? ""))) {
     return { ok: false, reason: "invalid", message: "The email address is not valid." };
   }
-  if ((url.protocol === "tel:" || url.protocol === "sms:") && !/\d{3,}/.test(url.pathname)) {
+  // Count the digits: "+33 1 23 45 67 89" has no three in a row and is still a number.
+  if ((url.protocol === "tel:" || url.protocol === "sms:") && url.pathname.replace(/\D/g, "").length < 3) {
     return { ok: false, reason: "invalid", message: "The phone number is not valid." };
   }
   return { ok: true, href: url.href, scheme: url.protocol, note };
@@ -131,13 +132,14 @@ export function contactHref(block: Pick<ContactBlock, "kind" | "value" | "messag
     }
     case "whatsapp": {
       if (/^https?:/i.test(value)) return safeUrl(value, { webOnly: true });
-      const n = value.replace(/\D/g, "");
+      // wa.me wants the number with its country code and no leading zeros: drop "(0)" and a leading "00".
+      const n = value.replace(/\(0\)/g, "").replace(/\D/g, "").replace(/^00/, "");
       if (n.length < 6) return "";
       return `https://wa.me/${n}${message ? `?text=${encodeURIComponent(message)}` : ""}`;
     }
     case "telegram": {
       if (/^https?:/i.test(value)) return safeUrl(value, { webOnly: true });
-      const user = value.replace(/^@/, "");
+      const user = value.replace(/^(?:www\.)?(?:t|telegram)\.me\//i, "").replace(/^@/, "").replace(/\/+$/, "");
       return /^[A-Za-z0-9_]{3,64}$/.test(user) ? `https://t.me/${user}` : "";
     }
     case "link":
@@ -181,13 +183,18 @@ export function parseVideo(input: string): VideoRef | null {
     };
   }
   if (host === "vimeo.com" || host === "player.vimeo.com") {
-    const m = /(?:^|\/)(\d{6,12})(?:$|[/?#])/.exec(url.pathname);
+    // The video number, not a showcase, album or group number; an unlisted video keeps its key.
+    const m =
+      /\/video\/(\d{6,12})(?:$|\/)/.exec(url.pathname) ??
+      /^\/(?:channels\/[^/]+\/|groups\/[^/]+\/videos\/)?(\d{6,12})(?:\/([0-9a-f]{6,16}))?\/?$/.exec(url.pathname);
     if (!m) return null;
+    const h = m[2] ?? url.searchParams.get("h") ?? "";
+    const hash = /^[0-9a-f]{6,16}$/.test(h) ? h : "";
     return {
       provider: "vimeo",
       id: m[1],
-      watchUrl: `https://vimeo.com/${m[1]}`,
-      embedUrl: `https://player.vimeo.com/video/${m[1]}?autoplay=1&dnt=1`,
+      watchUrl: `https://vimeo.com/${m[1]}${hash ? `/${hash}` : ""}`,
+      embedUrl: `https://player.vimeo.com/video/${m[1]}?autoplay=1&dnt=1${hash ? `&h=${hash}` : ""}`,
       providerName: "Vimeo",
     };
   }

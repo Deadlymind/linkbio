@@ -64,7 +64,8 @@ export function readableOn(bg: string): string {
  */
 export function fixContrast(fg: string, bg: string, target = 4.5): string {
   if (contrast(fg, bg) >= target) return fg;
-  const pole = readableOn(bg);
+  // Pure black or white: on mid-tones such as #777777 only black reaches 4.5, and #111111 does not.
+  const pole = contrast("#000000", bg) >= contrast("#ffffff", bg) ? "#000000" : "#ffffff";
   for (let i = 1; i <= 20; i++) {
     const c = mix(fg, pole, i / 20);
     if (contrast(c, bg) >= target) return c;

@@ -1,7 +1,6 @@
 import { strToU8, zipSync } from "fflate";
 import { getFont } from "./fonts";
 import type { FontDef } from "./fonts";
-import { usedAssetIds } from "./normalize";
 import { pageTitle, renderPage } from "./render";
 import type { Rendered } from "./render";
 import type { Asset, PageDoc, VCardBlock } from "./types";
@@ -108,8 +107,12 @@ export function slugify(value: string, fallback = "page"): string {
 export async function exportZip(doc: PageDoc): Promise<ZipExport> {
   const files: Record<string, Uint8Array> = {};
   const paths = new Map<string, string>();
-  // Pictures of hidden blocks stay out of the ZIP, like the blocks themselves.
-  const used = usedAssetIds({ ...doc, blocks: doc.blocks.filter((b) => b.visible) });
+  // Ship exactly what the page asks for: a dry render records it. A background photo kept behind a theme,
+  // a thumbnail behind an icon or a hidden block's picture stays out of the ZIP.
+  const used = new Set<string>();
+  const shownCards = new Set<string>();
+  renderPage(doc, { mode: "export", assetUrl: (a) => (used.add(a.id), ""), fontUrl: () => "", vcardHref: (b) => (shownCards.add(b.id), ""), noScript: true });
+  if (doc.settings.socialImageId) used.add(doc.settings.socialImageId);
   let n = 0;
   for (const id of used) {
     const a = doc.assets[id];
@@ -134,7 +137,7 @@ export async function exportZip(doc: PageDoc): Promise<ZipExport> {
 
   const vcards = new Map<string, string>();
   for (const b of doc.blocks) {
-    if (b.type !== "vcard" || !b.visible) continue;
+    if (b.type !== "vcard" || !shownCards.has(b.id)) continue;
     let name = vcardFileName(b);
     if (files[name]) name = name.replace(/\.vcf$/, `-${vcards.size + 1}.vcf`);
     vcards.set(b.id, name);

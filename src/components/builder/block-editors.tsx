@@ -171,8 +171,11 @@ function GridEditor({ block, doc, store }: EditorProps<GridBlock>) {
 
   async function addFiles(files: FileList | null) {
     if (!files?.length) return;
+    // Copy the list, then reset the field at once: after an early return the same file could not be picked again.
+    const all = Array.from(files);
+    if (input.current) input.current.value = "";
     const room = 24 - block.items.length;
-    const picked = Array.from(files).slice(0, Math.max(0, room));
+    const picked = all.slice(0, Math.max(0, room));
     if (!picked.length) return toast.error("A grid holds up to 24 images.");
     const added: { assetId: string; name: string }[] = [];
     let current = doc;
@@ -391,7 +394,7 @@ function ContactEditor({ block, store }: EditorProps<ContactBlock>) {
 
 function VCardEditor({ block, store }: EditorProps<VCardBlock>) {
   const set = useSet(block, store);
-  const missing = !(block.firstName || block.lastName || block.org).trim();
+  const missing = ![block.firstName, block.lastName, block.org].some((s) => s.trim());
   return (
     <div className="space-y-4">
       <TextField label="Button text" value={block.label} maxLength={120} onChange={(label) => set({ label }, "label")} />

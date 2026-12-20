@@ -24,7 +24,8 @@ const arr = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
 function str(v: unknown, fallback = "", max = 2000): string {
   if (typeof v !== "string") return fallback;
   // Drop control characters other than tab and line breaks.
-  return v.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, "").slice(0, max);
+  // Half of a surrogate pair (also one cut in two by the length limit) is dropped: encoding it throws.
+  return v.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, "").slice(0, max).replace(/\p{Cs}/gu, "");
 }
 function num(v: unknown, fallback: number, min: number, max: number): number {
   const n = typeof v === "number" && Number.isFinite(v) ? v : fallback;
@@ -53,6 +54,8 @@ function asset(v: unknown, key: string): Asset | null {
   if (typeof a.dataUrl !== "string" || a.dataUrl.length > MAX_ASSET) return null;
   const m = DATA_URL.exec(a.dataUrl);
   if (!m) return null;
+  // Base64 of an impossible length cannot be decoded, and the preview would throw on it.
+  if (m[2].includes("=") ? m[2].length % 4 !== 0 : m[2].length % 4 === 1) return null;
   return {
     id: key,
     mime: oneOf(m[1], MIMES, "image/png"),

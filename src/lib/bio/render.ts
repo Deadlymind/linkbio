@@ -428,7 +428,7 @@ function renderBlock(ctx: Ctx, b: Block): string {
       return button({ href, label: b.label || "Contact", lead: iconSvg(CONTACT_ICON[b.kind], { size: 22 }), newTab: b.kind === "link" });
     }
     case "vcard": {
-      if (!(b.firstName || b.lastName || b.org).trim()) return "";
+      if (![b.firstName, b.lastName, b.org].some((s) => s.trim())) return "";
       const href = ctx.opts.vcardHref(b);
       return `<a class="btn" href="${esc(href)}" download="${esc(vcardFileName(b))}"><span class="btn__lead">${iconSvg("user-plus", { size: 22 })}</span><span class="btn__label">${esc(b.label || "Save contact")}</span><span class="btn__trail" aria-hidden="true"></span></a>`;
     }

@@ -79,7 +79,7 @@ export function reviewDoc(doc: PageDoc): Issue[] {
     if (b.type === "image" && b.assetId && !b.alt.trim()) issues.push({ level: "warning", message: "An image has no description for screen readers.", blockId: b.id, where: "content" });
     if (b.type === "image" && !b.assetId) issues.push({ level: "info", message: "An image block is empty and will be left out.", blockId: b.id, where: "content" });
     if (b.type === "grid" && b.items.some((i) => i.assetId && !i.alt.trim())) issues.push({ level: "warning", message: "Some grid images have no description for screen readers.", blockId: b.id, where: "content" });
-    if (b.type === "vcard" && !(b.firstName || b.lastName || b.org).trim()) issues.push({ level: "error", message: "The save-contact button needs at least a name or a company.", blockId: b.id, where: "content" });
+    if (b.type === "vcard" && ![b.firstName, b.lastName, b.org].some((s) => s.trim())) issues.push({ level: "error", message: "The save-contact button needs at least a name or a company.", blockId: b.id, where: "content" });
     if (b.type === "link" && b.schedule.from && b.schedule.until && Date.parse(b.schedule.until) <= Date.parse(b.schedule.from)) {
       issues.push({ level: "error", message: `Link "${b.title || "Untitled"}" ends before it starts.`, blockId: b.id, where: "content" });
     }
