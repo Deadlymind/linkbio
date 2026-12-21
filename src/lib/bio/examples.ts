@@ -1,4 +1,5 @@
 import { DEFAULT_PROFILE, DEFAULT_SETTINGS } from "./defaults";
+import { starterDoc } from "./starter";
 import { svgAsset } from "./images";
 import { normalizeDoc } from "./normalize";
 import { cloneTheme, getPreset } from "./themes";
@@ -110,7 +111,7 @@ function build(id: string, d: Draft): PageDoc {
     }
     return value;
   };
-  return normalizeDoc({
+  return starterDoc(normalizeDoc({
     version: DOC_VERSION,
     id,
     name: d.name,
@@ -121,7 +122,7 @@ function build(id: string, d: Draft): PageDoc {
     theme,
     settings: { ...DEFAULT_SETTINGS, ...d.settings },
     assets: Object.fromEntries(d.assets.map((a) => [a.id, a])),
-  });
+  }), true);
 }
 
 const link = (title: string, url: string, extra: Partial<Extract<Block, { type: "link" }>> = {}) => ({

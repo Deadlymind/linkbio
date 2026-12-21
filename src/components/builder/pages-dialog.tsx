@@ -1,5 +1,8 @@
 "use client";
 
+import { locale, plural, t } from "@/i18n";
+import { useLocale } from "@/use-locale";
+
 import { useEffect, useRef, useState } from "react";
 import { Copy, FileDown, FilePlus2, FileUp, FolderOpen, Trash2 } from "lucide-react";
 import { toast } from "sonner";
@@ -22,10 +25,14 @@ const MAX_IMPORT = 40 * 1024 * 1024;
 
 function timeAgo(ms: number): string {
   const s = Math.max(0, Math.round((Date.now() - ms) / 1000));
-  if (s < 60) return "just now";
+  if (s < 60) return t("just now");
+  if (locale() !== "en" && s < 86400) {
+    const minutes = s < 3600;
+    return new Intl.RelativeTimeFormat(locale(), { style: "short" }).format(-Math.floor(s / (minutes ? 60 : 3600)), minutes ? "minute" : "hour");
+  }
   if (s < 3600) return `${Math.floor(s / 60)} min ago`;
   if (s < 86400) return `${Math.floor(s / 3600)} h ago`;
-  return new Date(ms).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
+  return new Date(ms).toLocaleDateString(locale(), { day: "numeric", month: "short", year: "numeric" });
 }
 
 export function exportJson(doc: PageDoc): void {
@@ -34,6 +41,7 @@ export function exportJson(doc: PageDoc): void {
 }
 
 export function PagesDialog({ doc, store, open, onOpenChange }: { doc: PageDoc; store: DocStore; open: boolean; onOpenChange: (open: boolean) => void }) {
+  useLocale();
   const [pages, setPages] = useState<DocMeta[] | null>(null);
   const [removing, setRemoving] = useState<DocMeta | null>(null);
   const file = useRef<HTMLInputElement>(null);
@@ -76,9 +84,9 @@ export function PagesDialog({ doc, store, open, onOpenChange }: { doc: PageDoc; 
     const source = id === doc.id ? doc : await loadDoc(id);
     if (!source) return toast.error("This page could not be copied.");
     const now = Date.now();
-    const copy: PageDoc = { ...source, id: uid("p"), name: `${source.name} (copy)`.slice(0, 80), createdAt: now, updatedAt: now };
+    const copy: PageDoc = { ...source, id: uid("p"), name: t("{name} (copy)", { name: source.name }).slice(0, 80), createdAt: now, updatedAt: now };
     await saveDoc(copy);
-    toast.success(`Copied as "${copy.name}".`);
+    toast.success(t('Copied as "{name}".', { name: copy.name }));
     refresh();
   }
 
@@ -90,7 +98,7 @@ export function PagesDialog({ doc, store, open, onOpenChange }: { doc: PageDoc; 
       const next = rest.length ? await loadDoc(rest[0].id) : null;
       store.open(next ?? createDoc());
     }
-    toast.success(`Deleted "${meta.name}".`);
+    toast.success(t('Deleted "{name}".', { name: meta.name }));
     refresh();
   }
 
@@ -107,7 +115,7 @@ export function PagesDialog({ doc, store, open, onOpenChange }: { doc: PageDoc; 
       const imported = normalizeDoc(data, { newId: true });
       imported.updatedAt = Date.now();
       openDoc(imported);
-      toast.success(`Imported "${imported.name}".`);
+      toast.success(t('Imported "{name}".', { name: imported.name }));
     } catch (e) {
       toast.error(e instanceof DocError ? e.message : "This file could not be imported.");
     } finally {
@@ -144,31 +152,34 @@ export function PagesDialog({ doc, store, open, onOpenChange }: { doc: PageDoc; 
             ) : pages.length === 0 ? (
               <li className="p-4 text-sm text-muted-foreground">Nothing saved yet.</li>
             ) : (
-              pages.map((p) => (
-                <li key={p.id} className={cn("flex items-center gap-3 p-2.5", p.id === doc.id && "bg-brand-soft/50")}>
-                  <span className="size-3 shrink-0 rounded-full ring-1 ring-black/10" style={{ background: p.accent }} aria-hidden="true" />
-                  <div className="min-w-0 flex-1">
-                    <p className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-sm font-medium">
-                      <span className="max-w-full min-w-0 truncate" dir="auto" translate="no">{p.name}</span>
-                      {p.id === doc.id ? <span className="shrink-0 rounded-full bg-brand px-1.5 py-0.5 text-[10px] font-medium text-brand-foreground">Open</span> : null}
-                    </p>
-                    <p className="text-xs text-muted-foreground">
-                      {p.blocks} block{p.blocks === 1 ? "" : "s"} · edited {timeAgo(p.updatedAt)}
-                    </p>
-                  </div>
-                  {p.id !== doc.id ? (
-                    <Button type="button" variant="outline" size="sm" onClick={() => void openSaved(p.id)}>
-                      <FolderOpen /> Open
+              pages.map((page) => {
+                const p = page.id === doc.id ? { ...page, name: doc.name, blocks: doc.blocks.length } : page;
+                return (
+                  <li key={p.id} className={cn("flex items-center gap-3 p-2.5", p.id === doc.id && "bg-brand-soft/50")}>
+                    <span className="size-3 shrink-0 rounded-full ring-1 ring-black/10" style={{ background: p.accent }} aria-hidden="true" />
+                    <div className="min-w-0 flex-1">
+                      <p className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-sm font-medium">
+                        <span className="max-w-full min-w-0 truncate" dir="auto" translate="no">{p.name}</span>
+                        {p.id === doc.id ? <span className="shrink-0 rounded-full bg-brand px-1.5 py-0.5 text-[10px] font-medium text-brand-foreground">Open</span> : null}
+                      </p>
+                      <p className="text-xs text-muted-foreground">
+                        {plural(p.blocks, "{count} block", "{count} blocks")} {t("· edited")} {timeAgo(p.updatedAt)}
+                      </p>
+                    </div>
+                    {p.id !== doc.id ? (
+                      <Button type="button" variant="outline" size="sm" onClick={() => void openSaved(p.id)}>
+                        <FolderOpen /> Open
+                      </Button>
+                    ) : null}
+                    <Button type="button" variant="ghost" size="icon-sm" aria-label={t("Duplicate {name}", { name: p.name })} title="Duplicate" onClick={() => void duplicate(p.id)}>
+                      <Copy />
                     </Button>
-                  ) : null}
-                  <Button type="button" variant="ghost" size="icon-sm" aria-label={`Duplicate ${p.name}`} title="Duplicate" onClick={() => void duplicate(p.id)}>
-                    <Copy />
-                  </Button>
-                  <Button type="button" variant="ghost" size="icon-sm" aria-label={`Delete ${p.name}`} title="Delete" onClick={() => setRemoving(p)}>
-                    <Trash2 />
-                  </Button>
-                </li>
-              ))
+                    <Button type="button" variant="ghost" size="icon-sm" aria-label={t("Delete {name}", { name: p.name })} title="Delete" onClick={() => setRemoving(p)}>
+                      <Trash2 />
+                    </Button>
+                  </li>
+                );
+              })
             )}
           </ul>
         </section>
@@ -182,7 +193,7 @@ export function PagesDialog({ doc, store, open, onOpenChange }: { doc: PageDoc; 
               <button
                 type="button"
                 onClick={() => openDoc(createDoc())}
-                className="flex h-full w-full flex-col items-start gap-2 rounded-xl border border-dashed p-3 text-left hover:border-brand/60 hover:bg-muted/50 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
+                className="flex h-full w-full flex-col items-start gap-2 rounded-xl border border-dashed p-3 text-start hover:border-brand/60 hover:bg-muted/50 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
               >
                 <span className="grid size-10 place-items-center rounded-lg bg-muted">
                   <FilePlus2 className="size-5" aria-hidden="true" />
@@ -214,7 +225,7 @@ export function PagesDialog({ doc, store, open, onOpenChange }: { doc: PageDoc; 
         <AlertDialog open={removing !== null} onOpenChange={(o) => !o && setRemoving(null)}>
           <AlertDialogContent>
             <AlertDialogHeader>
-              <AlertDialogTitle>Delete &quot;<bdi translate="no">{removing?.name}</bdi>&quot;?</AlertDialogTitle>
+              <AlertDialogTitle translate="no">{t('Delete "{name}"?', { name: removing?.name ?? "" })}</AlertDialogTitle>
               <AlertDialogDescription>The page and its images are removed from this browser. This cannot be undone, so export a JSON backup first if you might want it back.</AlertDialogDescription>
             </AlertDialogHeader>
             <AlertDialogFooter>
@@ -236,7 +247,7 @@ function ExampleCard({ name, kind, build, onPick }: { name: string; kind: string
     <button
       type="button"
       onClick={onPick}
-      className="flex h-full w-full flex-col items-start gap-2 rounded-xl border p-3 text-left hover:border-brand/60 hover:bg-muted/50 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
+      className="flex h-full w-full flex-col items-start gap-2 rounded-xl border p-3 text-start hover:border-brand/60 hover:bg-muted/50 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
     >
       <ThemeSwatch theme={theme} className="aspect-auto h-10 w-10 gap-0.5 rounded-lg px-1.5 [&>span:nth-child(-n+2)]:hidden" />
       <span>

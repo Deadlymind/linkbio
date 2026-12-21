@@ -1,5 +1,7 @@
 "use client";
 
+import { t as translate } from "@/i18n";
+import { useLocale } from "@/use-locale";
 import { Check, Play, TriangleAlert, Wand2 } from "lucide-react";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import { Button } from "@/components/ui/button";
@@ -103,6 +105,7 @@ function FontSelect({ label, value, onChange }: { label: string; value: string; 
 }
 
 export function DesignPanel({ doc, store, onReplay }: { doc: PageDoc; store: DocStore; onReplay: () => void }) {
+  useLocale();
   const t = doc.theme;
   const bg = t.background;
   const set = store.setTheme;
@@ -280,11 +283,11 @@ export function DesignPanel({ doc, store, onReplay }: { doc: PageDoc; store: Doc
             />
             <div className="rounded-lg border p-3">
               <Label className="text-[11px] text-muted-foreground">Preview</Label>
-              <p className="mt-1 text-xl leading-tight" style={{ fontFamily: fontStack(heading), fontWeight: heading.bold }}>
-                The quick brown fox
+              <p translate="no" className="mt-1 text-xl leading-tight" style={{ fontFamily: fontStack(heading), fontWeight: heading.bold }}>
+                {translate("The quick brown fox")}
               </p>
-              <p className="text-sm" style={{ fontFamily: fontStack(body) }}>
-                jumps over the lazy dog, 0123456789.
+              <p translate="no" className="text-sm" style={{ fontFamily: fontStack(body) }}>
+                {translate("jumps over the lazy dog, 0123456789.")}
               </p>
             </div>
             <p className="text-xs text-muted-foreground">Bundled fonts are embedded in your export (Latin letters, open font licences), so the page never calls a font service. System fonts add nothing to the file and cover every script.</p>

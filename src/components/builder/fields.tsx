@@ -47,11 +47,12 @@ export function Field({ label, htmlFor, hint, error, children, className, action
   );
 }
 
-export function TextField({ label, value, onChange, placeholder, multiline, rows = 3, maxLength, hint, error, type = "text", dir, inputMode, autoComplete = "off" }: {
+export function TextField({ label, value, onChange, placeholder, userPlaceholder, multiline, rows = 3, maxLength, hint, error, type = "text", dir, inputMode, autoComplete = "off" }: {
   label: string;
   value: string;
   onChange: (value: string) => void;
   placeholder?: string;
+  userPlaceholder?: boolean;
   multiline?: boolean;
   rows?: number;
   maxLength?: number;
@@ -66,9 +67,9 @@ export function TextField({ label, value, onChange, placeholder, multiline, rows
   return (
     <Field label={label} htmlFor={id} hint={hint} error={error} action={maxLength && value.length > maxLength * 0.8 ? <span className="tabular text-[11px] text-muted-foreground">{value.length}/{maxLength}</span> : undefined}>
       {multiline ? (
-        <Textarea id={id} value={value} rows={rows} maxLength={maxLength} placeholder={placeholder} dir={dir ?? "auto"} onChange={(e) => onChange(e.target.value)} className="min-h-0 resize-y" aria-invalid={error ? true : undefined} />
+        <Textarea id={id} value={value} rows={rows} maxLength={maxLength} placeholder={placeholder} translate={userPlaceholder ? "no" : undefined} dir={dir ?? "auto"} onChange={(e) => onChange(e.target.value)} className="min-h-0 resize-y" aria-invalid={error ? true : undefined} />
       ) : (
-        <Input id={id} type={type} value={value} maxLength={maxLength} placeholder={placeholder} dir={dir ?? "auto"} inputMode={inputMode} autoComplete={autoComplete} onChange={(e) => onChange(e.target.value)} aria-invalid={error ? true : undefined} />
+        <Input id={id} type={type} value={value} maxLength={maxLength} placeholder={placeholder} translate={userPlaceholder ? "no" : undefined} dir={dir ?? "auto"} inputMode={inputMode} autoComplete={autoComplete} onChange={(e) => onChange(e.target.value)} aria-invalid={error ? true : undefined} />
       )}
     </Field>
   );
@@ -211,7 +212,7 @@ export function Segmented<T extends string>({ label, value, onChange, options, c
         style={columns ? { gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` } : undefined}
       >
         {options.map((o) => (
-          <ToggleGroupItem key={o.value} value={o.value} title={o.title} className={cn("data-[state=on]:border-brand data-[state=on]:bg-brand-soft data-[state=on]:text-foreground", columns ? "w-full" : "flex-1")}>
+          <ToggleGroupItem key={o.value} value={o.value} title={o.title} className={cn("data-[state=on]:border-brand data-[state=on]:bg-brand-soft data-[state=on]:text-foreground", "h-auto min-h-8 min-w-0 whitespace-normal py-1 [overflow-wrap:anywhere]", columns ? "w-full" : "flex-1")}>
             {o.label}
           </ToggleGroupItem>
         ))}

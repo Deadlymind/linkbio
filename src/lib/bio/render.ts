@@ -1,3 +1,4 @@
+import { t } from "@/i18n";
 import { contrast, mix, readableOn, rgba } from "./color";
 import { fontStack, getFont } from "./fonts";
 import type { FontDef } from "./fonts";
@@ -71,7 +72,7 @@ const CONTACT_ICON: Record<ContactKind, string> = {
 };
 
 export function pageTitle(doc: PageDoc): string {
-  return doc.settings.title.trim() || doc.profile.name.trim() || doc.name.trim() || "Links";
+  return doc.settings.title.trim() || doc.profile.name.trim() || doc.name.trim() || t("Links");
 }
 
 export function pageDescription(doc: PageDoc): string {
@@ -287,19 +288,19 @@ function buildCss(doc: PageDoc, opts: RenderOptions): string {
     `@media (hover:hover){.so a:hover{transform:translateY(-2px) scale(1.06)}.so--plain a:hover{background:var(--card)}}` +
     `.sr{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}` +
     `.vd{position:relative;aspect-ratio:16/9;border-radius:var(--card-radius);overflow:hidden;background:#000}` +
-    `.vd__link{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:16px;text-align:center;text-decoration:none;color:#fff;background:linear-gradient(135deg,${mix(accent, "#000000", 0.35)},${mix(accent, "#000000", 0.8)})}` +
+    `.vd__link{position:absolute;inset:0;overflow:auto;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:16px;text-align:center;text-decoration:none;color:#fff;background:linear-gradient(135deg,${mix(accent, "#000000", 0.35)},${mix(accent, "#000000", 0.8)})}` +
     `.vd__poster{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}` +
     `.vd__shade{position:absolute;inset:0;background:linear-gradient(to top,rgba(0,0,0,.72),rgba(0,0,0,.18))}` +
     `.vd__play{position:relative;display:grid;place-items:center;width:64px;height:64px;border-radius:50%;background:#fff;color:#111;box-shadow:0 8px 30px rgba(0,0,0,.4);transition:transform .18s ease}` +
     `.vd__play svg{width:26px;height:26px;margin-inline-start:3px;fill:currentColor}` +
     `@media (hover:hover){.vd__link:hover .vd__play{transform:scale(1.08)}}` +
-    `.vd__title{position:relative;font-weight:700;text-shadow:0 1px 8px rgba(0,0,0,.6)}` +
+    `.vd__title{position:relative;overflow-wrap:anywhere;font-weight:700;text-shadow:0 1px 8px rgba(0,0,0,.6)}` +
     `.vd__note{position:relative;font-size:.78em;opacity:.9;text-shadow:0 1px 8px rgba(0,0,0,.6)}` +
     `.vd__frame{position:absolute;inset:0;width:100%;height:100%;border:0}` +
     `.cd{padding:18px 14px;border-radius:var(--card-radius);background:var(--card);border:1px solid var(--line);text-align:center}` +
     `.cd__title{margin:0 0 10px;font-family:var(--font-h);font-weight:var(--bold-h);font-size:1.1em}` +
     `.cd__grid{display:flex;justify-content:center;gap:8px;direction:ltr}.cd__grid[hidden],.cd__done[hidden]{display:none}` +
-    `.cd__grid div{min-width:62px;padding:10px 6px;border-radius:min(var(--card-radius),12px);background:var(--card)}` +
+    `.cd__grid div{min-width:0;flex:0 1 72px;overflow-wrap:anywhere;padding:10px 6px;border-radius:min(var(--card-radius),12px);background:var(--card)}` +
     `.cd__grid b{display:block;font-family:var(--font-h);font-size:1.7em;line-height:1.1;font-variant-numeric:tabular-nums}` +
     `.cd__grid span{display:block;font-size:.74em;color:var(--muted);text-transform:uppercase;letter-spacing:.06em}` +
     `.cd__date{margin:10px 0 0;color:var(--muted);font-size:.88em}` +
@@ -404,7 +405,8 @@ function renderBlock(ctx: Ctx, b: Block): string {
           const href = safeUrl(it.url);
           if (!href) return "";
           const p = getPlatform(it.platform);
-          return `<li><a ${linkAttrs(href, true)} title="${esc(p.label)}">${iconSvg(p.icon)}<span class="sr">${esc(p.label)}</span></a></li>`;
+          const label = p.id === "medium" ? p.label : t(p.label);
+          return `<li><a ${linkAttrs(href, true)} title="${esc(label)}">${iconSvg(p.icon)}<span class="sr">${esc(label)}</span></a></li>`;
         })
         .join("");
       return items ? `<ul class="so so--${b.style} so--${b.size}">${items}</ul>` : "";
@@ -413,24 +415,24 @@ function renderBlock(ctx: Ctx, b: Block): string {
       const v = parseVideo(b.url);
       if (!v) return "";
       ctx.needs.video = true;
-      const title = b.title.trim() || "Watch the video";
+      const title = b.title.trim() || t("Watch the video");
       const poster = img(ctx, b.posterId, "", "vd__poster");
       return (
         `<div class="vd"><a class="vd__link" ${linkAttrs(v.watchUrl, true)} data-embed="${esc(v.embedUrl)}" data-title="${esc(title)}">` +
         `${poster}${poster ? '<span class="vd__shade"></span>' : ""}` +
         `<span class="vd__play"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7 4.5v15a1 1 0 0 0 1.5.86l12.5-7.5a1 1 0 0 0 0-1.72L8.5 3.64A1 1 0 0 0 7 4.5z"/></svg></span>` +
         `<span class="vd__title">${esc(title)}</span>` +
-        `<span class="vd__note">Plays from ${esc(v.providerName)}. Nothing loads until you press play.</span></a></div>`
+        `<span class="vd__note">${esc(t("Plays from {provider}. Nothing loads until you press play.", { provider: v.providerName }))}</span></a></div>`
       );
     }
     case "contact": {
       const href = contactHref(b);
-      return button({ href, label: b.label || "Contact", lead: iconSvg(CONTACT_ICON[b.kind], { size: 22 }), newTab: b.kind === "link" });
+      return button({ href, label: b.label || t("Contact"), lead: iconSvg(CONTACT_ICON[b.kind], { size: 22 }), newTab: b.kind === "link" });
     }
     case "vcard": {
       if (![b.firstName, b.lastName, b.org].some((s) => s.trim())) return "";
       const href = ctx.opts.vcardHref(b);
-      return `<a class="btn" href="${esc(href)}" download="${esc(vcardFileName(b))}"><span class="btn__lead">${iconSvg("user-plus", { size: 22 })}</span><span class="btn__label">${esc(b.label || "Save contact")}</span><span class="btn__trail" aria-hidden="true"></span></a>`;
+      return `<a class="btn" href="${esc(href)}" download="${esc(vcardFileName(b))}"><span class="btn__lead">${iconSvg("user-plus", { size: 22 })}</span><span class="btn__label">${esc(b.label || t("Save contact"))}</span><span class="btn__trail" aria-hidden="true"></span></a>`;
     }
     case "countdown": {
       const ms = Date.parse(b.target);
@@ -447,7 +449,7 @@ function renderBlock(ctx: Ctx, b: Block): string {
         `<div class="cd" data-cd="${ms}">` +
         (b.title.trim() ? `<p class="cd__title">${esc(b.title)}</p>` : "") +
         `<div class="cd__grid" role="timer" hidden>${units.map(([u, l]) => `<div><b data-u="${u}">00</b><span>${esc(l)}</span></div>`).join("")}</div>` +
-        `<p class="cd__done" hidden>${esc(b.doneText || "It's time!")}</p>` +
+        `<p class="cd__done" hidden>${esc(b.doneText || t("It's time!"))}</p>` +
         `<p class="cd__date"><time datetime="${esc(new Date(ms).toISOString())}">${esc(formatDate(lang, b.target))}</time></p></div>`
       );
     }
@@ -478,10 +480,10 @@ export function renderPage(doc: PageDoc, opts: RenderOptions): Rendered {
   const preview = opts.mode === "preview";
 
   const avatar = p.avatarId && doc.assets[p.avatarId]
-    ? `<span class="av av--${p.avatarShape}${p.avatarRing ? " av--ring" : ""}">${img(ctx, p.avatarId, p.name ? `Portrait of ${p.name}` : "Profile picture").replace(' loading="lazy"', "")}</span>`
+    ? `<span class="av av--${p.avatarShape}${p.avatarRing ? " av--ring" : ""}">${img(ctx, p.avatarId, p.name ? t("Portrait of {name}", { name: p.name }) : t("Profile picture")).replace(' loading="lazy"', "")}</span>`
     : "";
   const verified = p.verified
-    ? iconSvg("badge-check", { className: "vf", size: 20, stroke: 2.4 }).replace('aria-hidden="true" focusable="false"', 'role="img" aria-label="Verified" focusable="false"')
+    ? iconSvg("badge-check", { className: "vf", size: 20, stroke: 2.4 }).replace('aria-hidden="true" focusable="false"', () => `role="img" aria-label="${esc(t("Verified"))}" focusable="false"`)
     : "";
   const profile =
     avatar || p.name.trim() || p.handle.trim() || p.bio.trim()
@@ -504,7 +506,7 @@ export function renderPage(doc: PageDoc, opts: RenderOptions): Rendered {
         if (preview) {
           if (!inRange(now, b.schedule.from, b.schedule.until)) {
             cls += " blk--sched";
-            attrs += ` data-note="${b.schedule.from && now < Date.parse(b.schedule.from) ? "Scheduled" : "Ended"}"`;
+            attrs += ` data-note="${b.schedule.from && now < Date.parse(b.schedule.from) ? esc(t("Scheduled")) : esc(t("Ended"))}"`;
           }
         } else {
           ctx.needs.tick = true;
@@ -578,22 +580,22 @@ export function linkProblems(doc: PageDoc): { blockId: string; message: string }
   const out: { blockId: string; message: string }[] = [];
   const test = (blockId: string, value: string, what: string, webOnly = false, required = true) => {
     if (!value.trim()) {
-      if (required) out.push({ blockId, message: `${what} has no link.` });
+      if (required) out.push({ blockId, message: t("{item} has no link.", { item: what }) });
       return;
     }
     const r = checkUrl(value, { webOnly });
-    if (!r.ok) out.push({ blockId, message: `${what}: ${r.message}` });
+    if (!r.ok) out.push({ blockId, message: `${what}: ${t(r.message)}` });
   };
   for (const b of doc.blocks) {
     if (!b.visible) continue;
-    if (b.type === "link") test(b.id, b.url, `Link "${b.title || "Untitled"}"`);
-    else if (b.type === "image") test(b.id, b.url, "Image link", false, false);
-    else if (b.type === "grid") b.items.forEach((it) => test(b.id, it.url, "Grid image link", false, false));
-    else if (b.type === "social") b.items.forEach((it) => test(b.id, it.url, `${getPlatform(it.platform).label} icon`));
+    if (b.type === "link") test(b.id, b.url, `${t("Link")} "${b.title || t("Untitled")}"`);
+    else if (b.type === "image") test(b.id, b.url, t("Image link"), false, false);
+    else if (b.type === "grid") b.items.forEach((it) => test(b.id, it.url, t("Grid image link"), false, false));
+    else if (b.type === "social") b.items.forEach((it) => test(b.id, it.url, t("{platform} icon", { platform: it.platform === "medium" ? "Medium" : t(getPlatform(it.platform).label) })));
     else if (b.type === "video") {
-      if (!parseVideo(b.url)) out.push({ blockId: b.id, message: b.url.trim() ? "Video: only YouTube and Vimeo links can be embedded." : "Video has no link." });
+      if (!parseVideo(b.url)) out.push({ blockId: b.id, message: t(b.url.trim() ? "Video: only YouTube and Vimeo links can be embedded." : "Video has no link.") });
     } else if (b.type === "contact") {
-      if (!contactHref(b)) out.push({ blockId: b.id, message: `Contact button "${b.label || "Contact"}" needs a valid ${b.kind === "email" ? "email address" : b.kind === "link" ? "link" : "number or user name"}.` });
+      if (!contactHref(b)) out.push({ blockId: b.id, message: `${t("Contact button")} "${b.label || t("Contact")}": ${t(b.kind === "email" ? "The email address is not valid." : b.kind === "link" ? "This link is not valid. Check for typos." : "Enter a valid number or user name.")}` });
     }
   }
   return out;

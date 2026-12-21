@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { useLocale } from "@/use-locale";
 import { renderPage } from "@/lib/bio/render";
 import type { Rendered } from "@/lib/bio/render";
 import { runTick } from "@/lib/bio/runtime";
@@ -58,6 +59,7 @@ export function Preview({ doc, device, selectedId, onSelect, replay }: {
   /** Change this number to play the entrance animation once. */
   replay: number;
 }) {
+  const lang = useLocale();
   const stage = useRef<HTMLDivElement>(null);
   const frame = useRef<HTMLIFrameElement>(null);
   const [loaded, setLoaded] = useState(false);
@@ -125,7 +127,7 @@ export function Preview({ doc, device, selectedId, onSelect, replay }: {
     lastReplay.current = replay;
     paint(d, rendered, rendered.body !== lastBody.current || playEntrance, playEntrance, selectedId);
     lastBody.current = rendered.body;
-  }, [doc, loaded, selectedId, replay]);
+  }, [doc, loaded, selectedId, replay, lang]);
 
   // Bring the selected block into view inside the frame.
   useEffect(() => {

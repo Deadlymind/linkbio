@@ -1,5 +1,8 @@
 "use client";
 
+import { plural, t } from "@/i18n";
+import { useLocale } from "@/use-locale";
+
 import { useEffect, useMemo, useState } from "react";
 import { AlertCircle, Check, CircleAlert, ClipboardCopy, Download, FileCode2, FolderArchive, Info, QrCode, ShieldCheck } from "lucide-react";
 import { toast } from "sonner";
@@ -39,8 +42,8 @@ function Review({ issues, onJump }: { issues: Issue[]; onJump: (issue: Issue) =>
         return (
           <li key={i} className="flex items-start gap-2 px-3 py-2">
             <Icon className={cn("mt-0.5 size-4 shrink-0", LEVEL_CLASS[issue.level])} aria-hidden="true" />
-            <span className="min-w-0 flex-1">
-              <span className="sr-only">{issue.level}: </span>
+            <span className="min-w-0 flex-1" translate="no">
+              <span className="sr-only">{t(issue.level)}: </span>
               {issue.message}
             </span>
             {issue.where ? (
@@ -56,9 +59,10 @@ function Review({ issues, onJump }: { issues: Issue[]; onJump: (issue: Issue) =>
 }
 
 function DownloadTab({ doc, onJump }: { doc: PageDoc; onJump: (issue: Issue) => void }) {
-  const issues = useMemo(() => reviewDoc(doc), [doc]);
-  const [single, setSingle] = useState<{ doc: PageDoc; result: SingleExport } | null>(null);
-  const [zip, setZip] = useState<{ doc: PageDoc; result: ZipExport } | null>(null);
+  const lang = useLocale();
+  const issues = useMemo(() => reviewDoc(doc), [doc, lang]);
+  const [single, setSingle] = useState<{ doc: PageDoc; lang: string; result: SingleExport } | null>(null);
+  const [zip, setZip] = useState<{ doc: PageDoc; lang: string; result: ZipExport } | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
 
   useEffect(() => {
@@ -66,8 +70,8 @@ function DownloadTab({ doc, onJump }: { doc: PageDoc; onJump: (issue: Issue) => 
     Promise.all([exportSingle(doc), exportZip(doc)])
       .then(([s, z]) => {
         if (cancelled) return;
-        setSingle({ doc, result: s });
-        setZip({ doc, result: z });
+        setSingle({ doc, lang, result: s });
+        setZip({ doc, lang, result: z });
         setFailed(null);
       })
       .catch((e: unknown) => {
@@ -76,9 +80,9 @@ function DownloadTab({ doc, onJump }: { doc: PageDoc; onJump: (issue: Issue) => 
     return () => {
       cancelled = true;
     };
-  }, [doc]);
+  }, [doc, lang]);
 
-  const ready = single?.doc === doc && zip?.doc === doc;
+  const ready = single?.doc === doc && zip?.doc === doc && single.lang === lang && zip.lang === lang;
   const s = single?.result;
   const z = zip?.result;
   const errors = issues.filter((i) => i.level === "error").length;
@@ -112,7 +116,7 @@ function DownloadTab({ doc, onJump }: { doc: PageDoc; onJump: (issue: Issue) => 
           <p className="mt-1 flex-1 text-sm text-muted-foreground">
             <code className="text-xs">index.html</code> with your pictures and fonts beside it, plus a short README on hosting it. Works with share previews.
           </p>
-          <p className="tabular mt-2 text-xs text-muted-foreground">{z && ready ? `${z.files.length} files · ${formatBytes(z.zip.length)} zipped` : "Preparing…"}</p>
+          <p className="tabular mt-2 text-xs text-muted-foreground">{z && ready ? plural(z.files.length, "{count} file · {size} zipped", "{count} files · {size} zipped", { size: formatBytes(z.zip.length) }) : "Preparing…"}</p>
           <Button type="button" className="mt-3" disabled={!ready} onClick={() => z && downloadBlob(z.zip, "application/zip", z.fileName)}>
             <Download /> Download ZIP
           </Button>
@@ -138,7 +142,7 @@ function DownloadTab({ doc, onJump }: { doc: PageDoc; onJump: (issue: Issue) => 
           <ShieldCheck className="size-3.5 text-brand" /> No trackers, cookies or outside requests
         </li>
         <li className="flex items-center gap-1.5">
-          <ShieldCheck className="size-3.5 text-brand" /> {s && ready ? (scriptBytes ? `${formatBytes(scriptBytes)} of inline JavaScript, optional` : "No JavaScript at all") : "Checking scripts…"}
+          <ShieldCheck className="size-3.5 text-brand" /> {s && ready ? (scriptBytes ? t("{size} of inline JavaScript, optional", { size: formatBytes(scriptBytes) }) : "No JavaScript at all") : "Checking scripts…"}
         </li>
         <li className="flex items-center gap-1.5">
           <ShieldCheck className="size-3.5 text-brand" /> A strict Content-Security-Policy is built in
@@ -153,7 +157,7 @@ function DownloadTab({ doc, onJump }: { doc: PageDoc; onJump: (issue: Issue) => 
           <ul className="tabular max-h-40 overflow-y-auto border-t px-3 py-2 font-mono">
             {z.files.map((f) => (
               <li key={f.path} className="flex justify-between gap-4">
-                <span className="truncate">{f.path}</span>
+                <span className="truncate" dir="ltr" translate="no">{f.path}</span>
                 <span className="shrink-0 text-muted-foreground">{formatBytes(f.bytes)}</span>
               </li>
             ))}
@@ -165,6 +169,7 @@ function DownloadTab({ doc, onJump }: { doc: PageDoc; onJump: (issue: Issue) => 
 }
 
 function QrTab({ doc, store }: { doc: PageDoc; store: DocStore }) {
+  useLocale();
   const [fg, setFg] = useState("#111111");
   const [bg, setBg] = useState("#ffffff");
   const [dots, setDots] = useState<QrOptions["dots"]>("square");
@@ -190,7 +195,7 @@ function QrTab({ doc, store }: { doc: PageDoc; store: DocStore }) {
       <div>
         <div className="bg-checker grid aspect-square w-full place-items-center overflow-hidden rounded-xl border p-2">
           {qr ? (
-            <div role="img" aria-label={`QR code for ${href}`} className="size-full [&>svg]:size-full" dangerouslySetInnerHTML={{ __html: qr.svg }} />
+            <div role="img" translate="no" aria-label={t("QR code for {href}", { href })} className="size-full [&>svg]:size-full" dangerouslySetInnerHTML={{ __html: qr.svg }} />
           ) : (
             <div className="p-4 text-center text-xs text-muted-foreground">
               <QrCode className="mx-auto mb-2 size-8" aria-hidden="true" />

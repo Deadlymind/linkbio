@@ -2,6 +2,8 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Check, CloudAlert, Download, FolderOpen, Loader2, Monitor, Palette, Redo2, Rows3, Settings2, Smartphone, Tablet, Undo2 } from "lucide-react";
+import { useLocale } from "@/use-locale";
+import { t } from "@/i18n";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -29,6 +31,7 @@ function isMac(): boolean {
 }
 
 export function Builder() {
+  const lang = useLocale();
   const store = useDocStore();
   const { doc } = store;
   const [panel, setPanel] = useState<Panel>("content");
@@ -63,7 +66,7 @@ export function Builder() {
     const map = new Map<string, string>();
     if (doc) for (const p of linkProblems(doc)) if (!map.has(p.blockId)) map.set(p.blockId, p.message);
     return map;
-  }, [doc]);
+  }, [doc, lang]);
 
   const selectFromPreview = useCallback((id: string) => {
     setPanel("content");
@@ -106,7 +109,7 @@ export function Builder() {
           value={doc.name}
           maxLength={80}
           onChange={(e) => store.update((d) => ({ ...d, name: e.target.value }), "doc-name")}
-          onBlur={() => !doc.name.trim() && store.update((d) => ({ ...d, name: "Untitled page" }))}
+          onBlur={() => !doc.name.trim() && store.update((d) => ({ ...d, name: t("Untitled page") }))}
           className="h-7 w-36 min-w-0 flex-1 border-transparent bg-transparent px-2 text-sm font-medium shadow-none hover:border-input focus-visible:border-ring sm:w-56 sm:flex-none"
         />
         <div className="flex items-center">
@@ -142,7 +145,7 @@ export function Builder() {
             </span>
           )}
         </span>
-        <div className="ml-auto flex items-center gap-2">
+        <div className="ms-auto flex items-center gap-2">
           <ToggleGroup type="single" size="sm" variant="outline" spacing={0} value={device} onValueChange={(v) => v && setDevice(v as Device)} aria-label="Preview size" className="hidden md:flex">
             {(Object.keys(DEVICES) as Device[]).map((d) => {
               const Icon = DEVICE_ICON[d];
@@ -177,7 +180,7 @@ export function Builder() {
 
       <div className="flex min-h-0 flex-1">
         {/* Editing panel */}
-        <div className={cn("min-h-0 w-full flex-col border-r lg:flex lg:w-[26.5rem] lg:shrink-0", view === "edit" ? "flex" : "hidden")}>
+        <div className={cn("min-h-0 w-full flex-col border-e lg:flex lg:w-[26.5rem] lg:shrink-0", view === "edit" ? "flex" : "hidden")}>
           <Tabs value={panel} onValueChange={(v) => setPanel(v as Panel)} className="min-h-0 flex-1 gap-0">
             <div className="border-b px-3 py-2">
               <TabsList className="w-full">

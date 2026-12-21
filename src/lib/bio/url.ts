@@ -1,3 +1,4 @@
+import { t } from "@/i18n";
 import type { ContactBlock } from "./types";
 
 /**
@@ -34,7 +35,7 @@ const decode = (s: string) => {
 
 export function checkUrl(input: string, opts: { webOnly?: boolean } = {}): UrlCheck {
   const raw = (input ?? "").trim();
-  if (!raw) return { ok: false, reason: "empty", message: "Add a link." };
+  if (!raw) return { ok: false, reason: "empty", message: t("Add a link.") };
   let candidate = raw;
   let note: string | undefined;
 
@@ -57,7 +58,7 @@ export function checkUrl(input: string, opts: { webOnly?: boolean } = {}): UrlCh
       candidate = `https://${kept}`;
       note = "https:// will be added.";
     } else {
-      return { ok: false, reason: "invalid", message: "This does not look like a link. Try https://example.com" };
+      return { ok: false, reason: "invalid", message: t("This does not look like a link. Try https://example.com") };
     }
   } else {
     candidate = squeezed.startsWith("mailto:") || squeezed.startsWith("tel:") || squeezed.startsWith("sms:") ? raw.replace(/^\s+/, "") : kept;
@@ -67,7 +68,7 @@ export function checkUrl(input: string, opts: { webOnly?: boolean } = {}): UrlCh
   try {
     url = new URL(candidate);
   } catch {
-    return { ok: false, reason: "invalid", message: "This link is not valid. Check for typos." };
+    return { ok: false, reason: "invalid", message: t("This link is not valid. Check for typos.") };
   }
   const allowed = opts.webOnly ? WEB : SAFE;
   if (!allowed.includes(url.protocol)) {
@@ -76,28 +77,28 @@ export function checkUrl(input: string, opts: { webOnly?: boolean } = {}): UrlCh
       ok: false,
       reason: "scheme",
       message: opts.webOnly
-        ? `"${name}:" links are not allowed here. Use an http or https address.`
-        : `"${name}:" links are not allowed. Use http, https, mailto, tel or sms.`,
+        ? t('"{scheme}:" links are not allowed here. Use an http or https address.', { scheme: name })
+        : t('"{scheme}:" links are not allowed. Use http, https, mailto, tel or sms.', { scheme: name }),
     };
   }
   if (WEB.includes(url.protocol)) {
     // A space belongs in the path or the query, never in the domain ("exam ple.com"): browsers turn it into %20 there.
     if (/%20|\s/.test(url.hostname)) {
-      return { ok: false, reason: "invalid", message: "This link is not valid. Check for typos." };
+      return { ok: false, reason: "invalid", message: t("This link is not valid. Check for typos.") };
     }
     if (!url.hostname || (!url.hostname.includes(".") && url.hostname !== "localhost")) {
-      return { ok: false, reason: "invalid", message: "The address needs a domain, like example.com." };
+      return { ok: false, reason: "invalid", message: t("The address needs a domain, like example.com.") };
     }
     if (url.username || url.password) {
-      return { ok: false, reason: "invalid", message: "Links with a user name or password in them are not allowed." };
+      return { ok: false, reason: "invalid", message: t("Links with a user name or password in them are not allowed.") };
     }
   }
   if (url.protocol === "mailto:" && !EMAIL.test(decode(url.pathname.split(",")[0] ?? ""))) {
-    return { ok: false, reason: "invalid", message: "The email address is not valid." };
+    return { ok: false, reason: "invalid", message: t("The email address is not valid.") };
   }
   // Count the digits: "+33 1 23 45 67 89" has no three in a row and is still a number.
   if ((url.protocol === "tel:" || url.protocol === "sms:") && url.pathname.replace(/\D/g, "").length < 3) {
-    return { ok: false, reason: "invalid", message: "The phone number is not valid." };
+    return { ok: false, reason: "invalid", message: t("The phone number is not valid.") };
   }
   return { ok: true, href: url.href, scheme: url.protocol, note };
 }

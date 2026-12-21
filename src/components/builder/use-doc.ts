@@ -1,6 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
+import { useLocale } from "@/use-locale";
+import { refreshStarter } from "@/lib/bio/starter";
 import { createDoc, uid } from "@/lib/bio/defaults";
 import { getExample } from "@/lib/bio/examples";
 import { getCurrentId, listDocs, loadDoc, saveDoc, setCurrentId } from "@/lib/bio/storage";
@@ -23,18 +25,21 @@ interface State {
 type Action =
   | { type: "open"; doc: PageDoc }
   | { type: "update"; recipe: (doc: PageDoc) => PageDoc; key?: string; at: number }
+  | { type: "locale" }
   | { type: "undo" }
   | { type: "redo" };
 
 function reducer(state: State, action: Action): State {
   switch (action.type) {
+    case "locale":
+      return { ...state, doc: state.doc && refreshStarter(state.doc), past: state.past.map(refreshStarter), future: state.future.map(refreshStarter) };
     case "open":
-      return { doc: action.doc, past: [], future: [], lastKey: null, lastAt: 0, session: state.session + 1 };
+      return { doc: refreshStarter(action.doc), past: [], future: [], lastKey: null, lastAt: 0, session: state.session + 1 };
     case "update": {
       if (!state.doc) return state;
       const next = action.recipe(state.doc);
       if (next === state.doc) return state;
-      const stamped = { ...next, updatedAt: action.at };
+      const stamped = { ...refreshStarter(next), updatedAt: action.at };
       const coalesce = action.key !== undefined && action.key === state.lastKey && action.at - state.lastAt < COALESCE_MS;
       return {
         ...state,
@@ -96,6 +101,8 @@ function reId<T>(value: T): T {
 
 export function useDocStore(): DocStore {
   const [state, dispatch] = useReducer(reducer, { doc: null, past: [], future: [], lastKey: null, lastAt: 0, session: 0 });
+  const lang = useLocale();
+  useEffect(() => { dispatch({ type: "locale" }); }, [lang]);
   const [savedDoc, setSavedDoc] = useState<PageDoc | null>(null);
   const [saveFailed, setSaveFailed] = useState(false);
   const latest = useRef<PageDoc | null>(null);
@@ -106,16 +113,22 @@ export function useDocStore(): DocStore {
   useEffect(() => {
     let cancelled = false;
     (async () => {
+      // A development remount must not consume the example before it opens.
+      await Promise.resolve();
+      if (cancelled) return;
       let doc: PageDoc | null = null;
       const params = new URLSearchParams(window.location.search);
       const exampleId = params.get("example");
       if (exampleId) {
         const example = getExample(exampleId);
         if (example) doc = { ...example.build(), id: uid("p") };
-        window.history.replaceState(null, "", window.location.pathname);
       } else if (params.get("new")) {
         doc = createDoc();
-        window.history.replaceState(null, "", window.location.pathname);
+      }
+      if (exampleId || params.get("new")) {
+        params.delete("example");
+        params.delete("new");
+        window.history.replaceState(window.history.state, "", window.location.pathname + (params.size ? "?" + params.toString() : "") + window.location.hash);
       }
       try {
         if (!doc) {

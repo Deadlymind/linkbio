@@ -1,3 +1,4 @@
+import { locale, t } from "@/i18n";
 import { strToU8, zipSync } from "fflate";
 import { getFont } from "./fonts";
 import type { FontDef } from "./fonts";
@@ -37,7 +38,7 @@ function loadFont(font: FontDef): Promise<Uint8Array> {
   let p = fontCache.get(font.id);
   if (!p) {
     p = fetch(`/fonts/${font.file}`).then(async (r) => {
-      if (!r.ok) throw new Error(`Could not read the font ${font.label}`);
+      if (!r.ok) throw new Error(t("Could not read the font {font}", { font: font.label }));
       return new Uint8Array(await r.arrayBuffer());
     });
     p.catch(() => fontCache.delete(font.id));
@@ -183,6 +184,38 @@ function hostingReadme(doc: PageDoc, paths: string[], hasSocial: boolean, render
   const title = pageTitle(doc);
   const url = safeUrl(doc.settings.url, { webOnly: true });
   const hasSocialFile = paths.some((p) => p.startsWith("social."));
+  if (locale() !== "en") {
+    const lines = [
+      title, "=".repeat(Math.min(title.length, 60)), "",
+      t("Upload the entire LinkBio folder to any static host without changing its structure. No build or server code is needed. Use index.html as the default page."), "",
+      t("Website files"),
+      "index.html   " + t("The page you export"),
+      "assets/      " + t("Images"),
+      "fonts/       " + t("Fonts and licences"),
+      "*.vcf        " + t("Save contact"),
+      "favicon.*    " + t("Browser tab icon"),
+      "social.*     " + t("Social preview image"), "",
+      t("Where do I host the page?"),
+      "- GitHub Pages — " + t("Upload the files to a repository, then publish the root of the main branch in Settings > Pages."),
+      "- Netlify — " + t("Drop this folder here") + " https://app.netlify.com/drop",
+      "- Cloudflare Pages — " + t("Create a project, choose Direct upload and add this folder."),
+      "- FTP — " + t("Copy all files to the web root using FTP or your file manager."), "",
+      t("Good to know"),
+      "- " + t("No trackers, cookies or outside requests"),
+    ];
+    if (rendered.usesFrames) lines.push("- " + t("A video loads only after someone presses play."));
+    lines.push(
+      "- " + (rendered.script ? t("Not for links, images, text, social icons, the save-contact button or the FAQ, which uses the browser's own open-and-close element. A tiny inline script is added only when you use a countdown, a scheduled link or a video. Without JavaScript the countdown shows its date, the video becomes a normal link, and scheduled links stay hidden.") : t("No JavaScript at all")),
+      "- " + t("A strict Content-Security-Policy is built in") + ". " + t("If you add scripts or embeds, update the Content-Security-Policy in index.html."),
+    );
+    if (hasSocialFile && !hasSocial) lines.push("- " + t("The social preview image needs the page address to work. Set it in Settings."));
+    lines.push(
+      "- " + (url || t("No page address set yet. Add it for a canonical link, share previews and the QR code.")),
+      t("Settings") + " > " + t("Page address") + " — " + t("Set or update the address in LinkBio and export again for the correct canonical link and share preview."),
+      t("Pages") + " > " + t("Export JSON") + " — " + t("Edit the page in LinkBio and export again. Keep a JSON backup to reopen it on another device."), "",
+    );
+    return lines.join("\n");
+  }
   return `${title}
 ${"=".repeat(Math.min(title.length, 60))}
 
@@ -234,6 +267,11 @@ export function downloadBlob(data: Uint8Array | string | Blob, type: string, fil
 }
 
 export function formatBytes(n: number): string {
+  if (locale() !== "en") {
+    const scale = n < 1024 ? 1 : n < 1048576 ? 1024 : 1048576;
+    const unit = scale === 1 ? "byte" : scale === 1024 ? "kilobyte" : "megabyte";
+    return new Intl.NumberFormat(locale(), { style: "unit", unit, maximumFractionDigits: 1 }).format(n / scale);
+  }
   if (n < 1024) return `${n} B`;
   if (n < 1024 * 1024) return `${(n / 1024).toFixed(n < 10240 ? 1 : 0)} KB`;
   return `${(n / 1024 / 1024).toFixed(1)} MB`;

@@ -1,5 +1,7 @@
 "use client";
 
+import { t } from "@/i18n";
+
 import { useRef } from "react";
 import { ArrowDown, ArrowUp, ImagePlus, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
@@ -38,15 +40,17 @@ function move<T>(list: T[], from: number, to: number): T[] {
 }
 
 function RowTools({ index, count, onMove, onRemove, what }: { index: number; count: number; onMove: (to: number) => void; onRemove: () => void; what: string }) {
+  const numbered = what === "Image" || what === "Question";
+  const item = numbered ? t(what + " {index}", { index: index + 1 }) : what;
   return (
     <div className="flex shrink-0 items-center">
-      <Button type="button" variant="ghost" size="icon-sm" disabled={index === 0} aria-label={`Move ${what} up`} onClick={() => onMove(index - 1)}>
+      <Button type="button" variant="ghost" size="icon-sm" disabled={index === 0} aria-label={numbered ? t("Move {name} up", { name: item }) : t(`Move ${what} up`)} onClick={() => onMove(index - 1)}>
         <ArrowUp />
       </Button>
-      <Button type="button" variant="ghost" size="icon-sm" disabled={index === count - 1} aria-label={`Move ${what} down`} onClick={() => onMove(index + 1)}>
+      <Button type="button" variant="ghost" size="icon-sm" disabled={index === count - 1} aria-label={numbered ? t("Move {name} down", { name: item }) : t(`Move ${what} down`)} onClick={() => onMove(index + 1)}>
         <ArrowDown />
       </Button>
-      <Button type="button" variant="ghost" size="icon-sm" aria-label={`Remove ${what}`} onClick={onRemove}>
+      <Button type="button" variant="ghost" size="icon-sm" aria-label={numbered ? t("Remove {name}", { name: item }) : t(`Remove ${what}`)} onClick={onRemove}>
         <Trash2 />
       </Button>
     </div>
@@ -185,7 +189,7 @@ function GridEditor({ block, doc, store }: EditorProps<GridBlock>) {
         current = { ...current, assets: { ...current.assets, [asset.id]: asset } };
         added.push({ assetId: asset.id, name: file.name });
       } catch (e) {
-        toast.error(`${file.name}: ${e instanceof ImageError ? e.message : "could not be added."}`);
+        toast.error(`${file.name}: ${t(e instanceof ImageError ? e.message : "could not be added.")}`);
       }
     }
     if (!added.length) return;
@@ -222,11 +226,11 @@ function GridEditor({ block, doc, store }: EditorProps<GridBlock>) {
                 {asset ? <img src={asset.dataUrl} alt="" className="size-full object-cover" /> : null}
               </div>
               <div className="min-w-0 flex-1 space-y-1.5">
-                <Input aria-label={`Description of image ${i + 1}`} placeholder="Describe the picture" value={it.alt} maxLength={200} onChange={(e) => setItem(it.id, { alt: e.target.value }, "alt")} />
-                <Input aria-label={`Link for image ${i + 1}`} placeholder="Link (optional)" dir="ltr" spellCheck={false} value={it.url} aria-invalid={check && !check.ok ? true : undefined} onChange={(e) => setItem(it.id, { url: e.target.value }, "url")} />
+                <Input aria-label={t("Description of image {index}", { index: i + 1 })} placeholder="Describe the picture" value={it.alt} maxLength={200} onChange={(e) => setItem(it.id, { alt: e.target.value }, "alt")} />
+                <Input aria-label={t("Link for image {index}", { index: i + 1 })} placeholder="Link (optional)" dir="ltr" spellCheck={false} value={it.url} aria-invalid={check && !check.ok ? true : undefined} onChange={(e) => setItem(it.id, { url: e.target.value }, "url")} />
                 {check && !check.ok ? <p className="text-xs text-destructive">{check.message}</p> : null}
               </div>
-              <RowTools index={i} count={block.items.length} what={`image ${i + 1}`} onMove={(to) => set({ items: move(block.items, i, to) })} onRemove={() => set({ items: block.items.filter((x) => x.id !== it.id) })} />
+              <RowTools index={i} count={block.items.length} what="Image" onMove={(to) => set({ items: move(block.items, i, to) })} onRemove={() => set({ items: block.items.filter((x) => x.id !== it.id) })} />
             </li>
           );
         })}
@@ -291,13 +295,13 @@ function SocialEditor({ block, store }: EditorProps<SocialBlock>) {
             <li key={it.id} className="rounded-lg border p-2">
               <div className="flex items-center gap-2">
                 <Select value={it.platform} onValueChange={(p) => setItem(it.id, { platform: p })}>
-                  <SelectTrigger size="sm" className="min-w-0 flex-1" aria-label={`Destination of icon ${i + 1}`}>
+                  <SelectTrigger size="sm" className="min-w-0 flex-1" aria-label={t("Destination of icon {index}", { index: i + 1 })}>
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
                     {PLATFORMS.map((p) => (
                       <SelectItem key={p.id} value={p.id}>
-                        <PageIcon name={p.icon} size={14} /> <bdi translate="no">{p.label}</bdi>
+                        <PageIcon name={p.icon} size={14} /> <bdi translate="no">{p.id === "medium" ? p.label : t(p.label)}</bdi>
                       </SelectItem>
                     ))}
                   </SelectContent>
@@ -436,10 +440,10 @@ function FaqEditor({ block, store }: EditorProps<FaqBlock>) {
         {block.items.map((it, i) => (
           <li key={it.id} className="space-y-1.5 rounded-lg border p-2">
             <div className="flex items-center gap-2">
-              <Input aria-label={`Question ${i + 1}`} placeholder="Question" value={it.q} maxLength={200} dir="auto" onChange={(e) => setItem(it.id, { q: e.target.value }, "q")} />
-              <RowTools index={i} count={block.items.length} what={`question ${i + 1}`} onMove={(to) => set({ items: move(block.items, i, to) })} onRemove={() => set({ items: block.items.filter((x) => x.id !== it.id) })} />
+              <Input aria-label={t("Question {index}", { index: i + 1 })} placeholder="Question" value={it.q} maxLength={200} dir="auto" onChange={(e) => setItem(it.id, { q: e.target.value }, "q")} />
+              <RowTools index={i} count={block.items.length} what="Question" onMove={(to) => set({ items: move(block.items, i, to) })} onRemove={() => set({ items: block.items.filter((x) => x.id !== it.id) })} />
             </div>
-            <Textarea aria-label={`Answer ${i + 1}`} placeholder="Answer" rows={2} value={it.a} maxLength={2000} dir="auto" className="min-h-0" onChange={(e) => setItem(it.id, { a: e.target.value }, "a")} />
+            <Textarea aria-label={t("Answer {index}", { index: i + 1 })} placeholder="Answer" rows={2} value={it.a} maxLength={2000} dir="auto" className="min-h-0" onChange={(e) => setItem(it.id, { a: e.target.value }, "a")} />
           </li>
         ))}
       </ul>

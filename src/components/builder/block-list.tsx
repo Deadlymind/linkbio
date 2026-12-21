@@ -9,6 +9,8 @@ import { AlertCircle, ArrowDown, ArrowUp, ChevronDown, Clock, Copy, Eye, EyeOff,
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { t } from "@/i18n";
+import { starterBlock } from "@/lib/bio/starter";
 import { BLOCK_INFO, BLOCK_ORDER, blockSummary, createBlock } from "@/lib/bio/defaults";
 import type { Block, BlockType, PageDoc } from "@/lib/bio/types";
 import { cn } from "@/lib/utils";
@@ -34,7 +36,7 @@ export function AddBlockMenu({ onAdd, children }: { onAdd: (type: BlockType) => 
                   setOpen(false);
                   onAdd(type);
                 }}
-                className="flex items-center gap-2.5 rounded-lg p-2 text-left hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
+                className="flex items-center gap-2.5 rounded-lg p-2 text-start hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
               >
                 <span className="grid size-8 shrink-0 place-items-center rounded-md bg-brand-soft text-brand">
                   <PageIcon name={info.icon} />
@@ -87,7 +89,7 @@ function Row({ block, index, count, doc, store, open, onToggle, problem }: {
           ref={setActivatorNodeRef}
           {...attributes}
           {...listeners}
-          aria-label={`Reorder ${info.label}: ${summary}. Press space to pick up, arrow keys to move.`}
+          aria-label={t("Reorder {type}: {name}. Press space to pick up, arrow keys to move.", { type: t(info.label), name: summary })}
           className="grid h-8 w-6 shrink-0 cursor-grab touch-none place-items-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none active:cursor-grabbing"
         >
           <GripVertical className="size-4" />
@@ -96,14 +98,14 @@ function Row({ block, index, count, doc, store, open, onToggle, problem }: {
           type="button"
           onClick={onToggle}
           aria-expanded={open}
-          className="flex min-w-0 flex-1 items-center gap-2.5 rounded-md px-1 py-1 text-left focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
+          className="flex min-w-0 flex-1 items-center gap-2.5 rounded-md px-1 py-1 text-start focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
         >
           <span className={cn("grid size-7 shrink-0 place-items-center rounded-md", open ? "bg-brand text-brand-foreground" : "bg-muted text-muted-foreground")}>
             <PageIcon name={info.icon} size={15} />
           </span>
           <span className="min-w-0 flex-1">
             <span className="block truncate text-sm font-medium" dir="auto" translate="no">{summary}</span>
-            <span className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
+            <span className="flex flex-wrap items-center gap-1.5 text-[11px] text-muted-foreground">
               {info.label}
               {!block.visible ? <span className="rounded bg-muted px-1">Hidden</span> : null}
               {scheduled ? (
@@ -120,12 +122,12 @@ function Row({ block, index, count, doc, store, open, onToggle, problem }: {
           </span>
           <ChevronDown className={cn("size-4 shrink-0 text-muted-foreground transition-transform", open && "rotate-180")} />
         </button>
-        <Button type="button" variant="ghost" size="icon-sm" aria-label={block.visible ? `Hide ${summary}` : `Show ${summary}`} aria-pressed={!block.visible} onClick={() => store.setBlock(block.id, { visible: !block.visible })}>
+        <Button type="button" variant="ghost" size="icon-sm" aria-label={block.visible ? t("Hide {name}", { name: summary }) : t("Show {name}", { name: summary })} aria-pressed={!block.visible} onClick={() => store.setBlock(block.id, { visible: !block.visible })}>
           {block.visible ? <Eye /> : <EyeOff />}
         </Button>
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <Button type="button" variant="ghost" size="icon-sm" aria-label={`More actions for ${summary}`}>
+            <Button type="button" variant="ghost" size="icon-sm" aria-label={t("More actions for {name}", { name: summary })}>
               <MoreHorizontal />
             </Button>
           </DropdownMenuTrigger>
@@ -149,7 +151,7 @@ function Row({ block, index, count, doc, store, open, onToggle, problem }: {
       {open ? (
         <div className="border-t p-3">
           {problem && block.visible ? (
-            <p className="mb-3 flex items-start gap-1.5 rounded-lg bg-destructive/10 p-2 text-xs text-destructive">
+            <p translate="no" className="mb-3 flex items-start gap-1.5 rounded-lg bg-destructive/10 p-2 text-xs text-destructive">
               <AlertCircle className="mt-0.5 size-3.5 shrink-0" /> {problem}
             </p>
           ) : null}
@@ -170,14 +172,14 @@ export function BlockList({ doc, store, selectedId, onSelect, problems }: {
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }), useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }));
   const label = (id: string | number) => {
     const b = doc.blocks.find((x) => x.id === id);
-    return b ? `${BLOCK_INFO[b.type].label} "${blockSummary(b)}"` : "block";
+    return b ? `${t(BLOCK_INFO[b.type].label)} "${blockSummary(b)}"` : t("block");
   };
   const position = (id: string | number) => doc.blocks.findIndex((b) => b.id === id) + 1;
   const announcements: Announcements = {
-    onDragStart: ({ active }) => `Picked up ${label(active.id)}, position ${position(active.id)} of ${doc.blocks.length}.`,
-    onDragOver: ({ active, over }) => (over ? `${label(active.id)} is over position ${position(over.id)} of ${doc.blocks.length}.` : undefined),
-    onDragEnd: ({ active, over }) => (over ? `Dropped ${label(active.id)} at position ${position(over.id)} of ${doc.blocks.length}.` : `Dropped ${label(active.id)}.`),
-    onDragCancel: ({ active }) => `Reordering cancelled. ${label(active.id)} is back at position ${position(active.id)}.`,
+    onDragStart: ({ active }) => t("Picked up {name}, position {position} of {total}.", { name: label(active.id), position: position(active.id), total: doc.blocks.length }),
+    onDragOver: ({ active, over }) => (over ? t("{name} is over position {position} of {total}.", { name: label(active.id), position: position(over.id), total: doc.blocks.length }) : undefined),
+    onDragEnd: ({ active, over }) => (over ? t("Dropped {name} at position {position} of {total}.", { name: label(active.id), position: position(over.id), total: doc.blocks.length }) : t("Dropped {name}.", { name: label(active.id) })),
+    onDragCancel: ({ active }) => t("Reordering cancelled. {name} is back at position {position}.", { name: label(active.id), position: position(active.id) }),
   };
 
   function onDragEnd(e: DragEndEvent) {
@@ -187,7 +189,7 @@ export function BlockList({ doc, store, selectedId, onSelect, problems }: {
   }
 
   const add = (type: BlockType) => {
-    const block = createBlock(type);
+    const block = starterBlock(createBlock(type));
     store.addBlock(block, selectedId && doc.blocks.some((b) => b.id === selectedId) ? selectedId : null);
     onSelect(block.id);
   };
@@ -216,7 +218,7 @@ export function BlockList({ doc, store, selectedId, onSelect, problems }: {
           onDragEnd={onDragEnd}
           accessibility={{
             announcements,
-            screenReaderInstructions: { draggable: "To reorder a block, press space or enter on its handle, move it with the up and down arrow keys, then press space or enter again to drop it. Press escape to cancel." },
+            screenReaderInstructions: { draggable: t("To reorder a block, press space or enter on its handle, move it with the up and down arrow keys, then press space or enter again to drop it. Press escape to cancel.") },
           }}
         >
           <SortableContext items={doc.blocks.map((b) => b.id)} strategy={verticalListSortingStrategy}>

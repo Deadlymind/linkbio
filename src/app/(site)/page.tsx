@@ -2,6 +2,7 @@ import Link from "next/link";
 import {
   ArrowRight, Blocks, Contrast, FileCode2, FolderArchive, GripVertical, Languages, Palette, QrCode, ShieldCheck, Smartphone, Timer, Undo2, UserRoundX, WifiOff,
 } from "lucide-react";
+import { ZipContents } from "@/components/landing/zip-contents";
 import { PhoneDemo } from "@/components/landing/phone-demo";
 import { Button } from "@/components/ui/button";
 import { EXAMPLES } from "@/lib/bio/examples";
@@ -129,15 +130,7 @@ export default function HomePage() {
                 ))}
               </ul>
             </div>
-            <pre className="overflow-x-auto rounded-xl bg-neutral-950 p-4 font-mono text-xs leading-relaxed text-neutral-200 [font-variant-ligatures:none]" aria-label="Contents of an exported ZIP">
-{`your-page-linkbio.zip
-├─ index.html      the page, styles inside
-├─ assets/         your pictures
-├─ fonts/          bundled fonts + licences
-├─ contact.vcf     "save contact" card
-├─ social.jpg      link preview picture
-└─ README.txt      how to host it`}
-            </pre>
+            <ZipContents />
           </div>
         </div>
       </section>

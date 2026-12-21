@@ -1,3 +1,5 @@
+import { plural, t } from "@/i18n";
+import { starterDoc } from "./starter";
 import { cloneTheme, DEFAULT_THEME } from "./themes";
 import { DOC_VERSION } from "./types";
 import type { Block, BlockType, PageDoc, PageSettings, Profile } from "./types";
@@ -84,7 +86,7 @@ export function createBlock(type: BlockType): Block {
 
 export function createDoc(name = "Untitled page"): PageDoc {
   const now = Date.now();
-  return {
+  return starterDoc({
     version: DOC_VERSION,
     id: uid("p"),
     name,
@@ -99,35 +101,35 @@ export function createDoc(name = "Untitled page"): PageDoc {
     theme: cloneTheme(DEFAULT_THEME),
     settings: { ...DEFAULT_SETTINGS },
     assets: {},
-  };
+  });
 }
 
 /** A short label for a block in the editor's list. */
 export function blockSummary(block: Block): string {
   switch (block.type) {
     case "link":
-      return block.title || "Untitled link";
+      return block.title || t("Untitled link");
     case "header":
-      return block.text || "Section header";
+      return block.text || t("Section header");
     case "text":
-      return block.text.replace(/\s+/g, " ").slice(0, 60) || "Text";
+      return block.text.replace(/\s+/g, " ").slice(0, 60) || t("Text");
     case "image":
-      return block.alt || block.caption || "Image";
+      return block.alt || block.caption || t("Image");
     case "grid":
-      return `${block.items.length} image${block.items.length === 1 ? "" : "s"}`;
+      return plural(block.items.length, "{count} image", "{count} images");
     case "divider":
-      return block.style === "space" ? "Space" : `Divider (${block.style})`;
+      return block.style === "space" ? t("Space") : t(`Divider (${block.style})`);
     case "social":
-      return `${block.items.length} icon${block.items.length === 1 ? "" : "s"}`;
+      return plural(block.items.length, "{count} icon", "{count} icons");
     case "video":
-      return block.title || "Video";
+      return block.title || t("Video");
     case "contact":
-      return block.label || "Contact";
+      return block.label || t("Contact");
     case "vcard":
-      return block.label || "Save contact";
+      return block.label || t("Save contact");
     case "countdown":
-      return block.title || "Countdown";
+      return block.title || t("Countdown");
     case "faq":
-      return block.title || `${block.items.length} question${block.items.length === 1 ? "" : "s"}`;
+      return block.title || plural(block.items.length, "{count} question", "{count} questions");
   }
 }

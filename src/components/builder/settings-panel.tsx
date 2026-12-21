@@ -46,8 +46,8 @@ export function SettingsPanel({ doc, store }: { doc: PageDoc; store: DocStore })
         <h2 id="seo-heading" className="font-sans text-sm font-semibold">
           Search and sharing
         </h2>
-        <TextField label="Page title" value={s.title} maxLength={120} placeholder={doc.profile.name || "Your name · links"} onChange={(v) => store.setSettings({ title: v }, "title")} hint="Shown in the browser tab and in search results. Left empty, your display name is used." />
-        <TextField label="Description" multiline rows={3} value={s.description} maxLength={320} placeholder={doc.profile.bio} onChange={(v) => store.setSettings({ description: v }, "description")} hint="One or two sentences. Left empty, your bio is used." />
+        <TextField label="Page title" value={s.title} maxLength={120} userPlaceholder={!!doc.profile.name} placeholder={doc.profile.name || "Your name · links"} onChange={(v) => store.setSettings({ title: v }, "title")} hint="Shown in the browser tab and in search results. Left empty, your display name is used." />
+        <TextField label="Description" multiline rows={3} value={s.description} maxLength={320} userPlaceholder placeholder={doc.profile.bio} onChange={(v) => store.setSettings({ description: v }, "description")} hint="One or two sentences. Left empty, your bio is used." />
         <UrlField
           label="Page address"
           webOnly
@@ -64,9 +64,9 @@ export function SettingsPanel({ doc, store }: { doc: PageDoc; store: DocStore })
             <img src={social.dataUrl} alt="" className="aspect-[1200/630] w-full object-cover" />
           ) : null}
           <div className="space-y-0.5 p-2.5">
-            <p className="truncate text-muted-foreground" dir="ltr">{s.url.trim() ? s.url.replace(/^https?:\/\//, "").replace(/\/$/, "") : "your-address.example"}</p>
-            <p className="truncate text-sm font-semibold" dir="auto">{title}</p>
-            <p className="line-clamp-2 text-muted-foreground" dir="auto">{description || "Add a description so link previews have something to show."}</p>
+            <p className="truncate text-muted-foreground" dir="ltr" translate="no">{s.url.trim() ? s.url.replace(/^https?:\/\//, "").replace(/\/$/, "") : "your-address.example"}</p>
+            <p className="truncate text-sm font-semibold" dir="auto" translate="no">{title}</p>
+            <p className="line-clamp-2 text-muted-foreground" dir="auto" translate={description ? "no" : undefined}>{description || "Add a description so link previews have something to show."}</p>
           </div>
         </div>
         <ImageField
