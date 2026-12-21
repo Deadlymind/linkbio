@@ -102,7 +102,7 @@ function Row({ block, index, count, doc, store, open, onToggle, problem }: {
             <PageIcon name={info.icon} size={15} />
           </span>
           <span className="min-w-0 flex-1">
-            <span className="block truncate text-sm font-medium" dir="auto">{summary}</span>
+            <span className="block truncate text-sm font-medium" dir="auto" translate="no">{summary}</span>
             <span className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
               {info.label}
               {!block.visible ? <span className="rounded bg-muted px-1">Hidden</span> : null}

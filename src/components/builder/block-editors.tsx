@@ -297,7 +297,7 @@ function SocialEditor({ block, store }: EditorProps<SocialBlock>) {
                   <SelectContent>
                     {PLATFORMS.map((p) => (
                       <SelectItem key={p.id} value={p.id}>
-                        <PageIcon name={p.icon} size={14} /> {p.label}
+                        <PageIcon name={p.icon} size={14} /> <bdi translate="no">{p.label}</bdi>
                       </SelectItem>
                     ))}
                   </SelectContent>
