@@ -328,6 +328,14 @@ body:has(.desk) {
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
 }
+/* A name in letters that run the other way still keeps to the side of its row. */
+.desk strong[dir="auto"],
+.window strong[dir="auto"] {
+  text-align: left;
+}
+html[dir="rtl"] :is(.desk, .window) strong[dir="auto"] {
+  text-align: right;
+}
 .row-main small {
   display: flex;
   flex-wrap: wrap;
@@ -1769,12 +1777,22 @@ body:has(.desk) {
     flex: 1;
   }
 }
-/* The narrowest phones: the sign for saved work sits on the corner of the pages button, and the way back is its arrow. */
+/* The narrowest phones: the buttons stand closer, the sign for saved work sits on the corner of the pages button, and the way back is its arrow. */
 @media (max-width: 359px) {
+  .bar {
+    gap: 0;
+    padding-inline: 6px;
+  }
+  .bar-export {
+    margin-inline-start: 3px;
+    padding-inline: 11px;
+    font-size: 16px;
+  }
   .bar-kept {
     position: absolute;
     inset-block-start: 3px;
-    inset-inline-start: 38px;
+    inset-inline-start: 34px;
+    pointer-events: none;
   }
   .bar-kept svg {
     width: 14px;
