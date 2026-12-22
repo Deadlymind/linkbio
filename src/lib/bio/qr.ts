@@ -16,6 +16,15 @@ export interface QrResult {
 
 const QUIET = 4;
 
+/** Rows and columns in which the middles of the small marks lie. The first code, of 21 modules, has none. */
+function marksAt(n: number): number[] {
+  const version = (n - 17) / 4;
+  if (version < 2) return [];
+  const count = Math.floor(version / 7) + 2;
+  const step = version === 32 ? 26 : Math.ceil((n - 13) / (count * 2 - 2)) * 2;
+  return [6, ...Array.from({ length: count - 1 }, (_, i) => n - 7 - step * (count - 2 - i))];
+}
+
 /** Builds a QR code as a standalone SVG string. Returns null when the text is too long. */
 export function makeQr(text: string, opts: QrOptions): QrResult | null {
   try {
@@ -26,33 +35,26 @@ export function makeQr(text: string, opts: QrOptions): QrResult | null {
     qr.make();
     const n = qr.getModuleCount();
     const size = n + QUIET * 2;
-    let shapes = "";
-    if (opts.dots === "round") {
-      for (let r = 0; r < n; r++) {
-        for (let c = 0; c < n; c++) {
-          if (!qr.isDark(r, c)) continue;
-          // Finder patterns stay square so every scanner locks on.
-          const finder = (r < 7 && c < 7) || (r < 7 && c >= n - 7) || (r >= n - 7 && c < 7);
-          shapes += finder
-            ? `<rect x="${c + QUIET}" y="${r + QUIET}" width="1" height="1"/>`
-            : `<circle cx="${c + QUIET + 0.5}" cy="${r + QUIET + 0.5}" r="0.46"/>`;
+    const marks = marksAt(n);
+    /** The big and small marks a scanner lines itself up with. Drawn as loose dots they are not found, so they stay solid. */
+    const mark = (r: number, c: number) =>
+      (r < 7 && (c < 7 || c >= n - 7)) || (r >= n - 7 && c < 7) || (marks.some((at) => Math.abs(at - r) < 3) && marks.some((at) => Math.abs(at - c) < 3));
+    const solid = (r: number, c: number) => c < n && qr.isDark(r, c) && (opts.dots === "square" || mark(r, c));
+    let d = "";
+    let dots = "";
+    for (let r = 0; r < n; r++) {
+      let run = 0;
+      for (let c = 0; c <= n; c++) {
+        if (solid(r, c)) {
+          run++;
+          continue;
         }
+        if (run) d += `M${c - run + QUIET} ${r + QUIET}h${run}v1h-${run}z`;
+        run = 0;
+        if (c < n && qr.isDark(r, c)) dots += `<circle cx="${c + QUIET + 0.5}" cy="${r + QUIET + 0.5}" r="0.46"/>`;
       }
-    } else {
-      let d = "";
-      for (let r = 0; r < n; r++) {
-        let run = 0;
-        for (let c = 0; c <= n; c++) {
-          if (c < n && qr.isDark(r, c)) run++;
-          else if (run) {
-            d += `M${c - run + QUIET} ${r + QUIET}h${run}v1h-${run}z`;
-            run = 0;
-          }
-        }
-      }
-      shapes = `<path d="${d}"/>`;
     }
-    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${size} ${size}" width="${size * 8}" height="${size * 8}" shape-rendering="${opts.dots === "round" ? "geometricPrecision" : "crispEdges"}"><rect width="${size}" height="${size}" fill="${opts.bg}"/><g fill="${opts.fg}">${shapes}</g></svg>`;
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${size} ${size}" width="${size * 8}" height="${size * 8}"><rect width="${size}" height="${size}" fill="${opts.bg}"/><g fill="${opts.fg}"><path shape-rendering="crispEdges" d="${d}"/>${dots}</g></svg>`;
     return { svg, modules: n };
   } catch {
     return null;

@@ -1,6 +1,6 @@
 import { locale, rtl, t } from "@/i18n";
-import { WORD_MAX } from "./stickers";
-import type { Block, PageDoc, Sticker } from "./types";
+import { getArt, WORD_MAX } from "./stickers";
+import type { Block, PageDoc, Pin, Sticker } from "./types";
 
 // Only the factories below opt fields into translation. Object spread preserves
 // the symbol through immutable edits and undo. JSON and IndexedDB omit it, so
@@ -61,13 +61,32 @@ export function starterBlock(block: Block): Block {
 const word = (one: Sticker, init: boolean): Sticker => refresh(init ? mark(one, ["text"]) : one, WORD_MAX);
 export const starterSticker = (one: Sticker): Sticker => word(one, true);
 
+/** Where a sticker of an example was drawn, for a page that reads from left to right, and where it stands now. */
+const spot = Symbol("starter spot");
+type Spot = Pick<Sticker, "h" | "x" | "turn" | "flip">;
+type Placed = { [spot]?: { drawn: Spot; shown: Spot } };
+const spotOf = ({ h, x, turn, flip }: Sticker): Spot => ({ h, x, turn, flip });
+const isSame = (a: Spot, b: Spot) => a.h === b.h && a.x === b.x && a.turn === b.turn && a.flip === b.flip;
+
+/** Stickers of an example stand the other way round on a page that reads from right to left. Words stay readable. */
+function place(one: Sticker, right: boolean): Sticker {
+  const at = (one as Placed)[spot];
+  if (!at) return one;
+  // Moved by the visitor: from then on it stays where it is.
+  if (!isSame(spotOf(one), at.shown)) return { ...one, [spot]: undefined } as Sticker;
+  const { h, x, turn, flip } = at.drawn;
+  const shown = right ? { h: (1 - h) as Pin, x: -x, turn: -turn, flip: getArt(one.art ?? "")?.word ? flip : !flip } : at.drawn;
+  return isSame(shown, at.shown) ? one : ({ ...one, ...shown, [spot]: { drawn: at.drawn, shown } } as Sticker);
+}
+
 export function starterDoc(doc: PageDoc, example = false): PageDoc {
+  const settings = refresh(mark(doc.settings, ["title", "description", "lang", "dir"]));
   return refresh({
     ...mark(doc, ["name"]),
     profile: refresh(mark(doc.profile, example ? ["bio", "handle"] : ["name", "bio", "handle"])),
-    settings: refresh(mark(doc.settings, ["title", "description", "lang", "dir"])),
+    settings,
     blocks: doc.blocks.map(starterBlock),
-    stickers: doc.stickers.map(starterSticker),
+    stickers: doc.stickers.map((one) => place({ ...starterSticker(one), [spot]: { drawn: spotOf(one), shown: spotOf(one) } } as Sticker, settings.dir === "rtl")),
   });
 }
 
@@ -76,7 +95,7 @@ export function refreshStarter(doc: PageDoc): PageDoc {
   const profile = refresh(root.profile);
   const settings = refresh(root.settings);
   const blocks = root.blocks.map(b => mapBlock(b, false));
-  const stickers = root.stickers.map(one => word(one, false));
+  const stickers = root.stickers.map(one => place(word(one, false), settings.dir === "rtl"));
   return profile !== root.profile || settings !== root.settings || blocks.some((b, i) => b !== root.blocks[i]) || stickers.some((one, i) => one !== root.stickers[i])
     ? { ...root, profile, settings, blocks, stickers } : root;
 }

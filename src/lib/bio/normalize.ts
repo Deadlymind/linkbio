@@ -52,6 +52,20 @@ const DATA_URL = /^data:(image\/(?:png|jpeg|webp|gif|svg\+xml));base64,([A-Za-z0
 /** A 1920 px transparent PNG kept as PNG can reach well past 6 MB of base64; anything over the limit is dropped on load. */
 const MAX_ASSET = 20_000_000;
 
+const SHAPES = new Set(["svg", "g", "defs", "linearGradient", "radialGradient", "stop", "rect", "path", "circle", "ellipse", "line", "polyline", "polygon"]);
+/**
+ * Pictures of visitors are always redrawn as PNG or JPEG. SVG comes from the examples alone, and those hold shapes and nothing else.
+ * In the folder of an export such a file could be opened by itself, so one that could run or fetch something is dropped.
+ */
+function isDrawing(base64: string): boolean {
+  try {
+    const text = atob(base64);
+    return text.startsWith("<svg ") && !/\son\w+\s*=|href\s*=/i.test(text) && [...text.matchAll(/<\/?([^\s/>]*)/g)].every(([, tag]) => SHAPES.has(tag));
+  } catch {
+    return false;
+  }
+}
+
 function asset(v: unknown, key: string): Asset | null {
   const a = obj(v);
   if (typeof a.dataUrl !== "string" || a.dataUrl.length > MAX_ASSET) return null;
@@ -59,6 +73,7 @@ function asset(v: unknown, key: string): Asset | null {
   if (!m) return null;
   // Base64 of an impossible length cannot be decoded, and the preview would throw on it.
   if (m[2].includes("=") ? m[2].length % 4 !== 0 : m[2].length % 4 === 1) return null;
+  if (m[1] === "image/svg+xml" && !isDrawing(m[2])) return null;
   return {
     id: key,
     mime: oneOf(m[1], MIMES, "image/png"),

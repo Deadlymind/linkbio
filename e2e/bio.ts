@@ -95,7 +95,6 @@ export const textOf = async (download: Download): Promise<string> => (await byte
 /** Width and height from the head of a PNG. */
 export const pngSize = (bytes: Buffer) => ({ mark: bytes.toString("hex", 0, 8), width: bytes.readUInt32BE(16), height: bytes.readUInt32BE(20) });
 
-/** Opens an exported page the way a visitor would, and writes down what it asks the network for. */
 /** What a scanner reads from a picture of a QR code. The app draws with one library, this is another one. */
 export async function scanned(page: Page, code: Buffer): Promise<string | undefined> {
   const { side, pixels } = await page.evaluate(async (address) => {
@@ -111,6 +110,7 @@ export async function scanned(page: Page, code: Buffer): Promise<string | undefi
   return jsQR(Uint8ClampedArray.from(pixels), side, side)?.data;
 }
 
+/** Opens an exported page the way a visitor would, and writes down what it asks the network for. */
 export async function published(page: Page, html: string): Promise<{ visitor: Page; asked: string[] }> {
   const address = "https://page.example/";
   const visitor = await page.context().newPage();

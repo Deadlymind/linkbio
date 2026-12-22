@@ -4,7 +4,7 @@ import { t } from "@/i18n";
 import { AVATAR_OUTLINE } from "@/lib/bio/css";
 import { encodeImage, ImageError, loadImage } from "@/lib/bio/images";
 import type { Asset, AvatarShape } from "@/lib/bio/types";
-import { SliderField } from "./fields";
+import { noPicture, SliderField } from "./fields";
 import { Window } from "./window";
 
 export interface Cropping {
@@ -109,7 +109,11 @@ export function Crop({ source, shape, onApply, onClose }: { source: Cropping; sh
     const scale = base * view.zoom;
     const cut = side / scale;
     const out = Math.max(96, Math.min(512, Math.round(cut)));
-    onApply(encodeImage(image, "avatar", name, { x: -view.x / scale, y: -view.y / scale, w: cut, h: cut }, { w: out, h: out }));
+    try {
+      onApply(encodeImage(image, "avatar", name, { x: -view.x / scale, y: -view.y / scale, w: cut, h: cut }, { w: out, h: out }));
+    } catch (error) {
+      noPicture(error, name);
+    }
   };
 
   return (

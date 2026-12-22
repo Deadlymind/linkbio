@@ -675,6 +675,34 @@ test.describe("the workspace", () => {
     expect(problems).toEqual([]);
   });
 
+  test("every example leaves as a page that anybody can read, in its own clothes and in others", async ({ page }) => {
+    test.setTimeout(150_000);
+    const found: string[] = [];
+    for (const example of ["illustrator", "creator", "shop", "musician", "freelancer", "restaurant"]) {
+      await openDesk(page, `/builder/?example=${example}`);
+      for (const look of ["own", "remixed"]) {
+        if (look === "remixed") await page.locator(".remix-go").click();
+        await page.getByRole("button", { name: "Export", exact: true }).click();
+        const { visitor, asked } = await published(page, await textOf(await downloaded(page, () => page.getByRole("button", { name: "Download index.html" }).click())));
+        const list = asked.map((one) => `asks for ${one}`);
+        for (const width of [320, 1280]) {
+          await visitor.setViewportSize({ width, height: 844 });
+          list.push(...(await unread(visitor)), ...(await overflow(visitor)));
+        }
+        await visitor.setViewportSize({ width: 390, height: 844 });
+        await shoot(visitor, `linkbio-file-${example}-${look}`);
+        // Who goes from link to link with the keyboard sees where they are.
+        await visitor.keyboard.press("Tab");
+        if (!(await visitor.evaluate(() => document.activeElement?.matches("a:focus-visible") && getComputedStyle(document.activeElement).outlineStyle !== "none"))) list.push("the first link does not show that it has the keyboard");
+        found.push(...list.map((one) => `${example}, ${look}: ${one}`));
+        await visitor.close();
+        await page.keyboard.press("Escape");
+        await expect(page.getByRole("dialog")).toBeHidden();
+      }
+    }
+    expect(found).toEqual([]);
+  });
+
   test("a page that cannot be stored is not lost by opening another one", async ({ page }) => {
     await openDesk(page);
     await row(page, ZINE).click();

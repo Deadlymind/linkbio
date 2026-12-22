@@ -1,7 +1,8 @@
 import { readdirSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
+import { setDictionary } from "@/i18n";
 import v1 from "./fixtures/page-v1.json";
 import { DEFAULT_CAMPAIGN } from "./campaign";
 import { reviewDoc } from "./checks";
@@ -11,6 +12,7 @@ import { fontPath, FONTS, getFont, lettersFor } from "./fonts";
 import { requests } from "./measure";
 import { MAX_STICKERS, normalizeDoc, usedAssetIds } from "./normalize";
 import { across, type RenderOptions, renderPage } from "./render";
+import { refreshStarter } from "./starter";
 import type { Block, PageDoc, Sticker } from "./types";
 
 const options: RenderOptions = { mode: "export", assetUrl: (asset) => asset.dataUrl, fontUrl: () => "data:font/woff2;base64,AAAA", vcardHref: () => "data:text/vcard,x", now: Date.parse("2027-03-01") };
@@ -92,6 +94,18 @@ describe("normalizeDoc", () => {
     expect([...usedAssetIds(doc)]).toEqual(["a1"]);
     expect(new Set(doc.stickers.map((one) => one.id)).size).toBe(2);
     expect(normalizeDoc({ profile: {}, stickers: Array.from({ length: 200 }, () => ({ art: "star", on: "profile" })) }).stickers).toHaveLength(MAX_STICKERS);
+  });
+
+  it("takes drawn pictures only when they are nothing but shapes", () => {
+    const taken = (svg: string) => normalizeDoc({ profile: { avatarId: "a" }, blocks: [], assets: { a: { mime: "image/svg+xml", dataUrl: `data:image/svg+xml;base64,${btoa(svg)}`, width: 4, height: 4, name: "x" } } }).profile.avatarId;
+    expect(taken('<svg xmlns="http://www.w3.org/2000/svg"><g fill="none"><path d="M0 0h4"/></g></svg>')).toBe("a");
+    for (const inside of ["<script>alert(1)</script>", "<x:script xmlns:x='http://www.w3.org/2000/svg'>alert(1)</x:script>", '<rect onload="alert(1)"/>', '<image href="https://evil.example/x.png"/>', "<foreignObject><p>x</p></foreignObject>", "<!-- x -->"]) {
+      expect([inside, taken(`<svg xmlns="http://www.w3.org/2000/svg">${inside}</svg>`)]).toEqual([inside, null]);
+    }
+    expect(taken('<?xml version="1.0"?><!DOCTYPE svg [<!ENTITY a "b">]><svg/>')).toBeNull();
+    // The pictures of all examples, and of the first version, pass.
+    for (const { build } of EXAMPLES) expect(Object.keys(normalizeDoc(clone(build())).assets)).toEqual(Object.keys(build().assets));
+    expect(Object.keys(normalizeDoc(clone(v1)).assets).length).toBe(Object.keys(v1.assets).length);
   });
 });
 
@@ -284,6 +298,38 @@ describe("fonts and their alphabets", () => {
     const files = (folder: string) => readdirSync(path.join(path.dirname(fileURLToPath(import.meta.url)), "../../../public", folder)).filter((name) => name.endsWith(".woff2"));
     expect(files("letters").map((name) => `/letters/${name}`).sort()).toEqual(told.sort());
     expect(files("fonts").sort()).toEqual(FONTS.flatMap((font) => font.file ?? []).sort());
+  });
+});
+
+describe("an example, while the language changes", () => {
+  afterEach(() => setDictionary("en", {}));
+  const spots = (doc: PageDoc) => doc.stickers.map(({ art, h, x, turn, flip }) => ({ art, h, x: x + 0, turn: turn + 0, flip }));
+
+  it("stands the other way round where one reads from right to left, and comes back", () => {
+    const doc = getExample("illustrator")!.build();
+    setDictionary("ar", {});
+    const arabic = refreshStarter(doc);
+    expect(arabic.settings.dir).toBe("rtl");
+    expect(spots(arabic).slice(0, 3)).toEqual([
+      { art: "lemon", h: 0.5, x: -104, turn: -14, flip: true },
+      { art: "cherries", h: 0.5, x: 108, turn: 12, flip: true },
+      // A word is never written backwards.
+      { art: "burst", h: 0, x: 18, turn: -12, flip: false },
+    ]);
+    // Opened anew it is the same page, and one that was stored is left as it is.
+    expect(spots(getExample("illustrator")!.build())).toEqual(spots(arabic));
+    expect(spots(refreshStarter(clone(doc)))).toEqual(spots(doc));
+    setDictionary("de", {});
+    expect(spots(refreshStarter(arabic))).toEqual(spots(doc));
+  });
+
+  it("leaves a sticker where the visitor put it", () => {
+    const doc = getExample("illustrator")!.build();
+    const moved = { ...doc, stickers: doc.stickers.map((one, at) => (at ? one : { ...one, x: 90 })) };
+    setDictionary("ar", {});
+    expect(spots(refreshStarter(moved))[0]).toEqual({ art: "lemon", h: 0.5, x: 90, turn: 14, flip: false });
+    setDictionary("de", {});
+    expect(spots(refreshStarter(refreshStarter(moved)))[0].x).toBe(90);
   });
 });
 

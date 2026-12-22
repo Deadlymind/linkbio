@@ -40,7 +40,7 @@ export function LinksWindow({ doc, text, onText, onAdd, onClose }: { doc: PageDo
         <div className="links-text">
           <label className="field">
             <span>Your list</span>
-            <textarea className="input" rows={11} value={text} spellCheck={false} translate="no" dir="auto" placeholder={"My shop: https://example.com/shop\nhttps://example.com/blog"} onChange={(event) => onText(event.target.value)} />
+            <textarea className="input" rows={11} value={text} spellCheck={false} translate="no" dir="auto" placeholder={`${t("My website")}: https://example.com\nhttps://example.com/blog`} onChange={(event) => onText(event.target.value)} />
           </label>
           <p className="note">Paste addresses the way you have them: one per line, with or without names, from a spreadsheet, a note or a web page.</p>
           <button type="button" className="btn btn-line" onClick={() => file.current?.click()}>

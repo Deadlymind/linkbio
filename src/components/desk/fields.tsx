@@ -307,6 +307,9 @@ export function DateField({ label, value, onChange, hint, error, clear }: Common
   );
 }
 
+/** Says why a picture did not make it onto the page. */
+export const noPicture = (error: unknown, name: string) => toast.error(t(error instanceof ImageError ? error.message : "This image could not be added."), { description: name });
+
 /** Reads pictures from a file field. Says which ones could not be read, and why. */
 export async function readPictures(files: readonly File[], role: ImageRole): Promise<Asset[]> {
   const assets: Asset[] = [];
@@ -314,7 +317,7 @@ export async function readPictures(files: readonly File[], role: ImageRole): Pro
     try {
       assets.push(await fileToAsset(file, role));
     } catch (error) {
-      toast.error(t(error instanceof ImageError ? error.message : "This image could not be added."), { description: file.name });
+      noPicture(error, file.name);
     }
   }
   return assets;

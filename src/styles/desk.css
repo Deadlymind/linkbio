@@ -845,13 +845,16 @@ body:has(.desk) {
   transition: rotate 0.2s;
 }
 .locks {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(8.6em, 1fr));
   gap: 4px 8px;
+  /* The locks stand below the first letter of their heading. */
   margin-block-start: 0;
+  margin-inline: -9px;
 }
 .locks .legend {
   margin-block-end: 2px;
+  margin-inline-start: 9px;
 }
 .locks label {
   display: flex;

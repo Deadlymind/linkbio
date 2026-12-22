@@ -249,7 +249,7 @@ export function StylePanel({ desk, looks, hand }: { desk: Desk; looks: Looks; ha
               { value: "lg", name: "Large" },
             ]}
           />
-          <p className="note">Bundled fonts travel inside your export, under open licences, so the page never calls a font service. System fonts add nothing to the file and cover every script.</p>
+          <p className="note">Bundled fonts travel inside your export, under open licences, so the page never calls a font service. System fonts add nothing to the file: the visitor&apos;s device brings them.</p>
         </More>
 
         <More title="Spacing">
