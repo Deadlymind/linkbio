@@ -1,7 +1,7 @@
 "use client";
 import dynamic from "next/dynamic";
 import { Check, CloudAlert, Eye, Files, LayoutList, Loader, Monitor, Paintbrush, Play, Redo2, Settings2, Smartphone, Sticker as StickerIcon, Tablet, Undo2 } from "lucide-react";
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { type ReactNode, startTransition, useEffect, useRef, useState } from "react";
 import { type Cargo, drawCargo } from "@/components/page/cargo";
 import { type Point, useCarry } from "@/components/page/carry";
 import { Phone } from "@/components/page/phone";
@@ -46,11 +46,11 @@ const WINDOWS = {
   pictures: () => import("./picture-choice"),
   crop: () => import("./crop"),
 } satisfies Record<Open["window"], () => Promise<unknown>>;
-const PagesWindow = dynamic(() => import("./pages").then((part) => part.PagesWindow), { ssr: false });
-const ExportWindow = dynamic(() => import("./export").then((part) => part.ExportWindow), { ssr: false });
-const LinksWindow = dynamic(() => import("./links").then((part) => part.LinksWindow), { ssr: false });
-const PictureChoice = dynamic(() => import("./picture-choice").then((part) => part.PictureChoice), { ssr: false });
-const Crop = dynamic(() => import("./crop").then((part) => part.Crop), { ssr: false });
+const PagesWindow = dynamic(() => import("./pages").then((part) => part.PagesWindow));
+const ExportWindow = dynamic(() => import("./export").then((part) => part.ExportWindow));
+const LinksWindow = dynamic(() => import("./links").then((part) => part.LinksWindow));
+const PictureChoice = dynamic(() => import("./picture-choice").then((part) => part.PictureChoice));
+const Crop = dynamic(() => import("./crop").then((part) => part.Crop));
 
 const SIZES: readonly { size: Size; name: string; Icon: typeof Tablet }[] = [
   { size: "phone", name: "Phone", Icon: Smartphone },
@@ -98,10 +98,12 @@ export function Workspace() {
   const stickers = useStickers({ doc, set, amend, stage });
   const looks = useLooks(desk);
   const close = () => setFront(null);
+  /** As a transition the page stays as it is until the window can be drawn, and the window does not wait behind an empty place. */
+  const raise = (next: Open) => startTransition(() => setFront(next));
   const bring = async (next: Open) => {
     try {
       await WINDOWS[next.window]();
-      setFront(next);
+      raise(next);
     } catch {
       toast.error(t("This window could not be loaded."), { description: t("Check the connection and try again.") });
     }
@@ -164,7 +166,7 @@ export function Workspace() {
   const portrait = async (source: File | Asset) => {
     try {
       const { cropping } = await WINDOWS.crop();
-      setFront({ window: "crop", source: await cropping(source) });
+      raise({ window: "crop", source: await cropping(source) });
     } catch (error) {
       toast.error(t(error instanceof ImageError ? error.message : "The picture could not be opened."));
     }
