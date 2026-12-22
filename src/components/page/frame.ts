@@ -1,5 +1,5 @@
 /** A page of LinkBio inside a frame of the app: painted in place, so that nothing blinks and nothing scrolls away. */
-import type { FontDef } from "@/lib/bio/fonts";
+import { fontPath } from "@/lib/bio/fonts";
 import { type Rendered, renderPage } from "@/lib/bio/render";
 import { runTick } from "@/lib/bio/runtime";
 import type { Asset, PageDoc } from "@/lib/bio/types";
@@ -8,11 +8,10 @@ import { vcardDataUrl } from "@/lib/bio/vcard";
 /** What the frame may load: styles in the page, the app's own fonts, and pictures from the document. No scripts. */
 const POLICY = "default-src 'none'; style-src 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'";
 
-export const fontAddress = (font: FontDef): string => `/fonts/${font.file}`;
 export type AssetAddress = (asset: Asset) => string;
 
-export const renderPreview = (doc: PageDoc, address: AssetAddress = (asset) => asset.dataUrl): Rendered => renderPage(doc, { mode: "preview", assetUrl: address, fontUrl: fontAddress, vcardHref: vcardDataUrl });
-export const renderMini = (doc: PageDoc, address: AssetAddress = (asset) => asset.dataUrl): Rendered => renderPage(doc, { mode: "mini", assetUrl: address, fontUrl: fontAddress, vcardHref: () => "", now: 0 });
+export const renderPreview = (doc: PageDoc, address: AssetAddress = (asset) => asset.dataUrl): Rendered => renderPage(doc, { mode: "preview", assetUrl: address, fontUrl: fontPath, vcardHref: vcardDataUrl });
+export const renderMini = (doc: PageDoc, address: AssetAddress = (asset) => asset.dataUrl): Rendered => renderPage(doc, { mode: "mini", assetUrl: address, fontUrl: fontPath, vcardHref: () => "", now: 0 });
 
 /** The document a frame starts with. The page is in it already, so it shows before any script has run. */
 export const frameHtml = (page: Rendered): string =>

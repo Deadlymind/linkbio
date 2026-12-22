@@ -4,6 +4,8 @@ import { deleteAll, listDocs } from "./bio/storage";
 
 /** The page on the home page, once somebody has changed it. */
 export const HOME_DRAFT = "home";
+/** Which page the home page was taken along as, so that going back and forth leaves no copies behind. */
+export const HOME_PAGE = "home-page";
 /** Earlier looks from the Remix button. */
 export const LOOKS = "looks";
 
@@ -19,5 +21,5 @@ export async function countKept(): Promise<Kept> {
 }
 
 export async function clearKept(): Promise<void> {
-  await Promise.all([deleteAll(), removeKey(HOME_DRAFT), removeKey(LOOKS)]);
+  await Promise.all([deleteAll(), removeKey(HOME_DRAFT), removeKey(HOME_PAGE), removeKey(LOOKS)]);
 }

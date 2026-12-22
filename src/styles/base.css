@@ -33,7 +33,7 @@
 
   --side: clamp(16px, 4vw, 60px);
   --type: var(--font-rethink), "Loadout Script", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
-  --fat: var(--font-bagel), var(--font-bagel-ext), "Loadout Script", ui-rounded, "Arial Rounded MT Bold", system-ui, "Segoe UI", Roboto, Arial, sans-serif;
+  --fat: var(--font-bagel), "Fat Stand-in", "Fat Others", "Loadout Script", ui-rounded, "Arial Rounded MT Bold", system-ui, "Segoe UI", Roboto, Arial, sans-serif;
 
   --k-paper: var(--paper);
   --k-ink: var(--ink);
@@ -44,6 +44,13 @@
   --k-radius: 22px;
   --k-font: var(--type);
   --k-display: var(--fat);
+}
+/* Languages full of letters that the fat face does not have. A headline out of two faces looks like a mistake. */
+:root:is(:lang(pl), :lang(tr), :lang(vi), :lang(ru), :lang(uk)) {
+  --fat: "LB Nunito", "Loadout Script", ui-rounded, "Arial Rounded MT Bold", system-ui, "Segoe UI", Roboto, Arial, sans-serif;
+}
+:root:is(:lang(vi), :lang(ru), :lang(uk)) {
+  --type: "LB Nunito", "Loadout Script", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
 }
 .dark {
   color-scheme: dark;
@@ -102,6 +109,10 @@ textarea {
 button {
   touch-action: manipulation;
 }
+/* Everything that can be pressed answers in its own way. The grey box of the browser is not needed. */
+html {
+  -webkit-tap-highlight-color: transparent;
+}
 canvas,
 img,
 svg {
@@ -120,19 +131,16 @@ ol {
   padding: 0;
   list-style: none;
 }
-/* The fat face has one weight. Alphabets it does not know fall back to a bold one. */
+/* The fat face has one weight. The faces that stand in for it are as heavy as they can be. */
 h1,
 h2,
 .fat {
   font-family: var(--fat);
-  font-weight: 800;
+  font-weight: 1000;
   font-synthesis: none;
   font-variant-ligatures: normal;
   letter-spacing: -0.012em;
   text-wrap: balance;
-}
-[lang="vi"] :is(h1, h2, .fat):not([translate="no"]) {
-  font-family: var(--type);
 }
 h2 {
   font-size: clamp(36px, 5vw, 74px);

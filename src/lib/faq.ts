@@ -53,7 +53,7 @@ export const faqs: { q: string; a: string }[] = [
   },
   {
     q: "Can I use right-to-left languages?",
-    a: "Yes. Set the language and the direction of the page under Page. The layout uses logical CSS properties, so it mirrors correctly for Arabic, Hebrew, Persian and Urdu. The bundled fonts cover Latin letters; for other scripts the visitor's device adds its own font.",
+    a: "Yes. Set the language and the direction of the page under Page. The layout uses logical CSS properties, so it mirrors correctly for Arabic, Hebrew, Persian and Urdu. The bundled fonts have Latin letters, and many of them Cyrillic ones. For other scripts the visitor's device adds its own font.",
   },
   {
     q: "What does the QR code contain?",

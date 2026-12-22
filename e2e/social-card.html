@@ -29,34 +29,31 @@
     display: grid;
     box-sizing: border-box;
     align-content: end;
-    width: 676px;
+    width: 616px;
     height: 520px;
     /* Letters reach out of their line. That has to fit in as well. */
     padding: 40px 8px;
     font-family: var(--fat);
     font-size: 84px;
+    font-weight: 1000;
     font-synthesis: none;
     line-height: 1.02;
     text-wrap: balance;
   }
-  .sc-text:is(:lang(en), :lang(nl), :lang(zh)) {
+  .sc-text:lang(en) {
     font-size: 100px;
+  }
+  .sc-text:lang(nl) {
+    font-size: 79px;
   }
   .sc-text:is(:lang(tr), :lang(ru), :lang(uk)) {
     font-size: 72px;
   }
-  .sc-text:is(:lang(ru), :lang(uk), :lang(vi), :lang(el)) {
-    font-family: var(--type);
-    font-weight: 800;
-    letter-spacing: -0.03em;
-  }
   .sc-text:is(:lang(ar), :lang(ur), :lang(hi), :lang(bn)) {
-    font-weight: 700;
     line-height: 1.4;
   }
-  .sc-text:is(:lang(ja), :lang(ko)) {
+  .sc-text:is(:lang(ja), :lang(ko), :lang(zh)) {
     font-size: 76px;
-    font-weight: 800;
     line-height: 1.18;
   }
   .sc-phone {

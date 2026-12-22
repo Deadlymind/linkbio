@@ -5,22 +5,14 @@ import { Shell } from "@/components/site/shell";
 import { Arrive } from "@/kit/Arrive";
 import { siteConfig } from "@/lib/site";
 import { LanguageRuntime } from "./language";
+import { HeadingFonts } from "@/components/page/page-fonts";
 import "@/styles/base.css";
 import "@/styles/site.css";
 
 const rethink = Rethink_Sans({ variable: "--font-rethink", subsets: ["latin"], display: "swap" });
 // Bagel Fat One is also a font for exported pages, so the app reads the same file. Google's version
-// would add some hundred files of Korean syllables. Accented letters have a file of their own.
-const bagel = localFont({ src: "../../public/fonts/bagel-fat-one.woff2", variable: "--font-bagel", weight: "400", display: "swap" });
-const bagelExt = localFont({
-  src: "./fonts/bagel-fat-one-latin-ext.woff2",
-  variable: "--font-bagel-ext",
-  weight: "400",
-  display: "swap",
-  preload: false,
-  adjustFontFallback: false,
-  declarations: [{ prop: "unicode-range", value: "U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+1E00-1E9F, U+1EF2-1EFF, U+20A0-20AB, U+20AD-20C0" }],
-});
+// would add some hundred files of Korean syllables. What stands in for it is in HeadingFonts.
+const bagel = localFont({ src: "../../public/fonts/bagel-fat-one.woff2", variable: "--font-bagel", weight: "400", display: "swap", adjustFontFallback: false });
 
 const title = `${siteConfig.name} — ${siteConfig.tagline}`;
 const card = { url: "/social/en.png", width: 1200, height: 630, alt: "LinkBio — free link-in-bio page builder you host yourself" };
@@ -47,9 +39,10 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en" suppressHydrationWarning className={`${rethink.variable} ${bagel.variable} ${bagelExt.variable}`}>
+    <html lang="en" suppressHydrationWarning className={`${rethink.variable} ${bagel.variable}`}>
       <body>
         <Arrive />
+        <HeadingFonts />
         <Shell>{children}</Shell>
         <LanguageRuntime />
       </body>

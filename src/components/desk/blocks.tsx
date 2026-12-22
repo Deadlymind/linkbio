@@ -244,6 +244,16 @@ function All({ desk, tools, onSelect, onAdd, onList }: Pick<PanelProps, "desk" |
   const picture = profile.avatarId ? doc.assets[profile.avatarId] : null;
   return (
     <>
+      <div className="blocks-add">
+        <button type="button" className="btn btn-ink" onClick={onAdd}>
+          <Plus size={20} aria-hidden="true" />
+          Add a block
+        </button>
+        <button type="button" className="btn btn-line" onClick={onList}>
+          <ClipboardList size={20} aria-hidden="true" />
+          Links from a list
+        </button>
+      </div>
       <button type="button" className="row row-main row-profile" onClick={() => onSelect("profile")} data-block="profile">
         <span className="row-face">
           {picture ? (
@@ -261,16 +271,6 @@ function All({ desk, tools, onSelect, onAdd, onList }: Pick<PanelProps, "desk" |
         </span>
       </button>
       {doc.blocks.length ? <List desk={desk} tools={tools} onOpen={onSelect} /> : <p className="rows-none">No blocks yet. Add a link button to get started.</p>}
-      <div className="blocks-add">
-        <button type="button" className="btn btn-ink" onClick={onAdd}>
-          <Plus size={20} aria-hidden="true" />
-          Add a block
-        </button>
-        <button type="button" className="btn btn-line" onClick={onList}>
-          <ClipboardList size={20} aria-hidden="true" />
-          Links from a list
-        </button>
-      </div>
       <p className="note">Drag a handle to reorder, or focus it and use space and the arrow keys. Press a block on the page to edit it.</p>
     </>
   );

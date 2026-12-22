@@ -62,6 +62,7 @@ src/
                        links, checks, export, share card, QR code, storage
   kit/                 Parts shared by all Loadout apps
 public/fonts/          Fonts for exported pages, with their licences
+public/letters/        Further alphabets of the same fonts, taken along only when a page needs them
 e2e/                   Browser tests, and the social card
 ```
 
@@ -83,7 +84,7 @@ npm run e2e        # browser tests against out/
 
 ## Limits
 
-- The bundled fonts cover Latin letters. Other scripts are shown in the fonts of the visitor's device.
+- The bundled fonts have Latin letters, all but Bagel Fat One also those of Polish, Turkish and their neighbours. Eight have Cyrillic and eight Vietnamese ones. Other scripts are shown in the fonts of the visitor's device, and the check before the export says so.
 - Pictures are scaled down when they are added: 512 pixels for the portrait, 480 for stickers, 1280 for blocks and 1920 for the background. Files over 25 MB are refused, and moving pictures become still ones.
 - A page holds up to 500 blocks and 60 stickers.
 - Timed links need JavaScript in the visitor's browser. Without it they stay hidden.

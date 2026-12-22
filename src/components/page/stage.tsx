@@ -85,8 +85,17 @@ export function Stage({ ref, doc, addresses, title, selected = null, onSelect, p
       handle.hidden = !sticker;
       if (!sticker) continue;
       const { left, top, width, height } = boxOf(sticker);
-      handle.style.left = `${left + width / 2}px`;
+      const x = left + width / 2;
+      handle.style.left = `${x}px`;
       handle.style.top = `${top + height / 2}px`;
+      // The knob for size and turn sits at the corner that is not cut off by the edge of the phone.
+      const turn = (Number.parseFloat(handle.style.rotate) || 0) * (Math.PI / 180);
+      const reach = Math.SQRT1_2 * handle.offsetWidth;
+      const corner = [1, 3, 5, 7].find((eighth) => {
+        const at = x + reach * Math.cos(turn + (eighth * Math.PI) / 4);
+        return at > 15 && at < document.documentElement.clientWidth - 15;
+      });
+      handle.dataset.knob = String(corner ?? 1);
     }
   }, [inside]);
 

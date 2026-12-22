@@ -1,6 +1,6 @@
 /** The styles of a page. Only what the page uses goes into it, so a small page is a small file. */
 import { contrast, mix, readableOn, rgba } from "./color";
-import { type FontDef, fontStack, getFont } from "./fonts";
+import { type Alphabet, type FontDef, fontStack, getFont, lettersFor, RANGES } from "./fonts";
 import { baseBackground, buttonFill, cardFill, mutedText, SOFT } from "./look";
 import { patternCss } from "./patterns";
 import { wordWidth } from "./stickers";
@@ -12,13 +12,21 @@ export interface CssOptions {
    * copy that lives inside a shadow root of the app.
    */
   scope: "page" | "preview" | "mini";
-  fontUrl: (font: FontDef) => string;
+  fontUrl: (font: FontDef, part?: Alphabet) => string;
+  /** What is set in the font for headings, and what in the one for texts. */
+  words: { heading: string; text: string };
   /** Address of the background picture. */
   picture: string | null;
 }
 
 /** Makes a string safe inside a double-quoted CSS `url("…")`. */
 const cssUrl = (value: string) => value.replace(/[\\"\n\r\f<>]/g, (c) => `\\${c.charCodeAt(0).toString(16)} `);
+
+/** The rule for one file of a font. */
+export const fontFace = (font: FontDef, url: CssOptions["fontUrl"], part?: Alphabet): string =>
+  `@font-face{font-family:"${font.family}";src:url("${cssUrl(url(font, part))}") format("woff2");font-weight:${font.weights};font-style:normal;font-display:swap${part ? `;unicode-range:${RANGES[part]}` : ""}}`;
+/** The rules for a font. An alphabet of its own comes after the basic letters, so that its letters count. */
+export const fontFaces = (font: FontDef, parts: readonly Alphabet[], url: CssOptions["fontUrl"]): string => fontFace(font, url) + parts.map((part) => fontFace(font, url, part)).join("");
 
 /** Corners of buttons, of cards and of small pictures. */
 const CORNERS: Record<ButtonShape, readonly [button: string, card: string, small: string]> = {
@@ -112,9 +120,13 @@ export function pageCss(doc: PageDoc, used: ReadonlySet<string>, options: CssOpt
 
   const faces = mini
     ? ""
-    : [heading, body]
-        .filter((font, at, all) => font.file && all.findIndex((one) => one.id === font.id) === at)
-        .map((font) => `@font-face{font-family:"${font.family}";src:url("${cssUrl(options.fontUrl(font))}") format("woff2");font-weight:${font.weights};font-style:normal;font-display:swap}`)
+    : [...new Set([heading, body])]
+        .filter((font) => font.file)
+        .map((font) => {
+          const text = (font === heading ? options.words.heading : "") + (font === body ? options.words.text : "");
+          // In the workspace the browser fetches an alphabet when the first letter of it is typed. The file only has what it needs.
+          return fontFaces(font, options.scope === "preview" ? (font.letters ?? []) : lettersFor(font, text).parts, options.fontUrl);
+        })
         .join("");
 
   const vars = [

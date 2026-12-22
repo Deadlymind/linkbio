@@ -2,7 +2,7 @@ import { t } from "@/i18n";
 import { tagged } from "./campaign";
 import { readableOn } from "./color";
 import { pageCss } from "./css";
-import type { FontDef } from "./fonts";
+import type { Alphabet, FontDef } from "./fonts";
 import { getPlatform, iconSvg } from "./icons";
 import { baseBackground } from "./look";
 import { pageText } from "./page-copy";
@@ -33,7 +33,7 @@ export interface RenderOptions {
   /** Address to use for an image: a data URL, a blob URL or a relative file path. */
   assetUrl: (asset: Asset) => string;
   /** Address to use for a bundled font file. */
-  fontUrl: (font: FontDef) => string;
+  fontUrl: (font: FontDef, part?: Alphabet) => string;
   /** Where the "save contact" button points. */
   vcardHref: (block: VCardBlock) => string;
   /** Absolute address of the social preview image, when there is one that crawlers can fetch. */
@@ -45,6 +45,16 @@ export interface RenderOptions {
   /** Content-Security-Policy `script-src` value for the export. */
   scriptSrc?: string;
   now?: number;
+}
+
+/** The words of a page by the font they are set in, read from its finished markup. */
+export function wordsOf(body: string): { heading: string; text: string } {
+  let heading = "";
+  const text = body.replace(/<(h1|h2|p) class="(?:name|hd|cd__title|cd__done)[^>]*>[\s\S]*?<\/\1>|<text[^>]*>[\s\S]*?<\/text>/g, (found) => {
+    heading += found;
+    return "";
+  });
+  return { heading, text };
 }
 
 export interface Rendered {
@@ -358,6 +368,8 @@ export function renderPage(doc: PageDoc, opts: RenderOptions): Rendered {
         } else if (opts.mode === "mini") {
           if (!inRange(now, b.schedule.from, b.schedule.until)) return "";
         } else {
+          // It would never be seen again, so nobody should find it in the file.
+          if (b.schedule.until && Date.parse(b.schedule.until) <= now) return "";
           ctx.needs.tick = true;
           if (b.schedule.from) attrs += ` data-from="${Date.parse(b.schedule.from)}"`;
           if (b.schedule.until) attrs += ` data-until="${Date.parse(b.schedule.until)}"`;
@@ -376,7 +388,7 @@ export function renderPage(doc: PageDoc, opts: RenderOptions): Rendered {
   const used = new Set<string>();
   for (const [, list] of body.matchAll(/ class="([^"]*)"/g)) for (const one of list.split(" ")) used.add(one);
   const picture = doc.theme.background.type === "image" && doc.theme.background.imageId ? doc.assets[doc.theme.background.imageId] : null;
-  const css = pageCss(doc, used, { scope: opts.mode === "export" ? "page" : opts.mode, fontUrl: opts.fontUrl, picture: picture ? opts.assetUrl(picture) : null });
+  const css = pageCss(doc, used, { scope: opts.mode === "export" ? "page" : opts.mode, fontUrl: opts.fontUrl, words: wordsOf(body), picture: picture ? opts.assetUrl(picture) : null });
   const script = opts.mode !== "export" || opts.noScript ? "" : buildScript(ctx.needs);
   const title = pageTitle(doc);
   const description = pageDescription(doc);

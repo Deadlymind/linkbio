@@ -11,17 +11,17 @@ import { Stage, type StageHandle } from "@/components/page/stage";
 import { StickerBar } from "@/components/page/sticker-bar";
 import { useStickers } from "@/components/page/stickers";
 import { useAddresses } from "@/components/page/urls";
-import { toast, useCommands, useDraft, useHistory } from "@/kit";
+import { readKey, toast, useCommands, useDraft, useHistory, writeKey } from "@/kit";
 import { uid } from "@/lib/bio/defaults";
 import { addLinks, dressAs, insertBlocks, lookOf, makeSticker, wearLook } from "@/lib/bio/edit";
 import { getExample } from "@/lib/bio/examples";
 import { normalizeDoc } from "@/lib/bio/normalize";
 import { surprise } from "@/lib/bio/remix";
 import { refreshStarter } from "@/lib/bio/starter";
-import { saveDoc, setCurrentId } from "@/lib/bio/storage";
+import { listDocs, saveDoc, setCurrentId } from "@/lib/bio/storage";
 import { getPreset, sameLook } from "@/lib/bio/themes";
 import type { PageDoc } from "@/lib/bio/types";
-import { HOME_DRAFT } from "@/lib/kept";
+import { HOME_DRAFT, HOME_PAGE } from "@/lib/kept";
 import { useLocale } from "@/use-locale";
 import { Care } from "./care";
 import { Fan } from "./fan";
@@ -32,6 +32,28 @@ import { Title } from "./title";
 const SAMPLE = "illustrator";
 const sample = (): PageDoc => (getExample(SAMPLE) as NonNullable<ReturnType<typeof getExample>>).build();
 
+/** A short sign for what is on a page. Two pages that differ in anything have different ones. */
+function signOf(doc: PageDoc): string {
+  // The parts in one order, however the page was made.
+  const { profile, blocks, stickers, theme, settings } = normalizeDoc(doc);
+  const text = JSON.stringify([profile, blocks, stickers, theme, settings]);
+  let sum = 2166136261;
+  for (let at = 0; at < text.length; at++) sum = Math.imul(sum ^ text.charCodeAt(at), 16777619);
+  return `${text.length}-${sum >>> 0}`;
+}
+
+/** Stores the page of the home page and says under which name. Taken along again without a change, it is the page from last time. */
+async function takeAlong(doc: PageDoc): Promise<string> {
+  const sign = signOf(doc);
+  const last = await readKey<{ id: string; sign: string }>(HOME_PAGE).catch(() => undefined);
+  if (last?.sign === sign && (await listDocs()).some((one) => one.id === last.id)) return last.id;
+  const now = Date.now();
+  const id = uid("p");
+  await saveDoc({ ...doc, id, name: doc.profile.name.trim() || t("Untitled page"), createdAt: now, updatedAt: now });
+  await writeKey(HOME_PAGE, { id, sign }).catch(() => undefined);
+  return id;
+}
+
 /** The home page: one real page, and everything around it changes it. */
 export function Home() {
   const lang = useLocale();
@@ -40,7 +62,7 @@ export function Home() {
   const [kept, setKept] = useState(false);
   const stage = useRef<StageHandle>(null);
   const { picked, one, pick, change, peel, stick, said, say } = useStickers({ doc, set, amend, stage });
-  const saved = useRef<{ of: PageDoc; id: string } | null>(null);
+  const leaving = useRef(false);
   const addresses = useAddresses();
   const changed = canUndo || kept;
 
@@ -89,20 +111,16 @@ export function Home() {
   const keep = async (event: MouseEvent<HTMLAnchorElement>) => {
     if (!changed || event.ctrlKey || event.metaKey || event.shiftKey || event.button !== 0) return;
     event.preventDefault();
-    // Pressed again without a change in between: the page is there already.
-    if (saved.current?.of !== doc) {
-      const now = Date.now();
-      const id = uid("p");
-      try {
-        await saveDoc({ ...doc, id, name: doc.profile.name.trim() || t("Untitled page"), createdAt: now, updatedAt: now });
-        saved.current = { of: doc, id };
-      } catch {
-        toast.error(t("This browser does not let the page keep your work."), { description: t("Private windows often forbid it. You can download the page further down.") });
-        return;
-      }
+    // The second half of a double click changes nothing.
+    if (leaving.current) return;
+    leaving.current = true;
+    try {
+      setCurrentId(await takeAlong(doc));
+      router.push("/builder/");
+    } catch {
+      toast.error(t("This browser does not let the page keep your work."), { description: t("Private windows often forbid it. You can download the page further down.") });
     }
-    setCurrentId(saved.current.id);
-    router.push("/builder/");
+    leaving.current = false;
   };
   const go = (className = "") => (
     <Link href={changed ? "/builder/" : `/builder/?example=${SAMPLE}`} className={`btn btn-main ${className}`} onClick={(event) => void keep(event)} prefetch={false}>

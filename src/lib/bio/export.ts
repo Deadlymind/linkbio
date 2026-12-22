@@ -1,7 +1,6 @@
 import { locale, t } from "@/i18n";
 import { strToU8, zipSync } from "fflate";
-import { getFont } from "./fonts";
-import type { FontDef } from "./fonts";
+import { type Alphabet, type FontDef, fontPath } from "./fonts";
 import { pageTitle, renderPage } from "./render";
 import type { Rendered } from "./render";
 import type { Asset, PageDoc, VCardBlock } from "./types";
@@ -34,25 +33,35 @@ const fontCache = new Map<string, Promise<Uint8Array>>();
 export class FontReadError extends Error {}
 
 /** Reads one of the app's own bundled font files (same origin, cached by the browser). */
-function loadFont(font: FontDef): Promise<Uint8Array> {
-  if (!font.file) return Promise.resolve(new Uint8Array());
-  let p = fontCache.get(font.id);
+function loadFont(font: FontDef, part?: Alphabet): Promise<Uint8Array> {
+  const path = fontPath(font, part);
+  let p = fontCache.get(path);
   if (!p) {
-    p = fetch(`/fonts/${font.file}`).then(async (r) => {
+    p = fetch(path).then(async (r) => {
       if (!r.ok) throw new Error();
       return new Uint8Array(await r.arrayBuffer());
     }).catch(() => {
       throw new FontReadError(t("Could not read the font {font}", { font: font.label }));
     });
-    p.catch(() => fontCache.delete(font.id));
-    fontCache.set(font.id, p);
+    p.catch(() => fontCache.delete(path));
+    fontCache.set(path, p);
   }
   return p;
 }
 
-function usedFonts(doc: PageDoc): FontDef[] {
-  const list = [getFont(doc.theme.fonts.heading), getFont(doc.theme.fonts.body)];
-  return list.filter((f, i) => f.file && list.findIndex((x) => x.id === f.id) === i);
+/** The font files, pictures and contact cards that a page asks for. A dry run of the export knows it exactly. */
+function askedFor(doc: PageDoc) {
+  const assets = new Set<string>();
+  const cards = new Set<string>();
+  const fonts = new Map<string, { font: FontDef; part?: Alphabet }>();
+  renderPage(doc, {
+    mode: "export",
+    noScript: true,
+    assetUrl: (asset) => (assets.add(asset.id), ""),
+    vcardHref: (block) => (cards.add(block.id), ""),
+    fontUrl: (font, part) => (fonts.set(fontPath(font, part), { font, part }), ""),
+  });
+  return { assets, cards, fonts: [...fonts.entries()] };
 }
 
 /** `script-src` value that allows exactly the page's own inline script and nothing else. */
@@ -72,14 +81,14 @@ export interface SingleExport {
 export async function exportSingle(doc: PageDoc): Promise<SingleExport> {
   const fonts = new Map<string, string>();
   await Promise.all(
-    usedFonts(doc).map(async (f) => {
-      fonts.set(f.id, `data:font/woff2;base64,${bytesToBase64(await loadFont(f))}`);
+    askedFor(doc).fonts.map(async ([path, { font, part }]) => {
+      fonts.set(path, `data:font/woff2;base64,${bytesToBase64(await loadFont(font, part))}`);
     }),
   );
   const options = {
     mode: "export" as const,
     assetUrl: (a: Asset) => a.dataUrl,
-    fontUrl: (f: FontDef) => fonts.get(f.id) ?? "",
+    fontUrl: (font: FontDef, part?: Alphabet) => fonts.get(fontPath(font, part)) ?? "",
     vcardHref: (b: VCardBlock) => vcardDataUrl(b),
     socialImageUrl: null,
   };
@@ -107,15 +116,16 @@ function slugify(value: string, fallback: string): string {
   return slug || fallback;
 }
 
+/** All fonts of a page lie in one folder of the ZIP. */
+const inFolder = (path: string): string => path.replace(/^\/\w+/, "fonts");
+
 /** A folder to upload: `index.html` with images, fonts and the vCard beside it, plus a README. */
 export async function exportZip(doc: PageDoc): Promise<ZipExport> {
   const files: Record<string, Uint8Array> = {};
   const paths = new Map<string, string>();
-  // Ship exactly what the page asks for: a dry render records it. A background photo kept behind a theme,
-  // a thumbnail behind an icon or a hidden block's picture stays out of the ZIP.
-  const used = new Set<string>();
-  const shownCards = new Set<string>();
-  renderPage(doc, { mode: "export", assetUrl: (a) => (used.add(a.id), ""), fontUrl: () => "", vcardHref: (b) => (shownCards.add(b.id), ""), noScript: true });
+  // Ship exactly what the page asks for. A background photo kept behind a theme, a thumbnail behind
+  // an icon or a hidden block's picture stays out of the ZIP.
+  const { assets: used, cards: shownCards, fonts } = askedFor(doc);
   if (doc.settings.socialImageId) used.add(doc.settings.socialImageId);
   let n = 0;
   for (const id of used) {
@@ -128,12 +138,13 @@ export async function exportZip(doc: PageDoc): Promise<ZipExport> {
     paths.set(id, path);
     files[path] = dataUrlBytes(a.dataUrl);
   }
-  for (const f of usedFonts(doc)) {
-    files[`fonts/${f.file}`] = await loadFont(f);
+  for (const [path, { font, part }] of fonts) {
+    files[inFolder(path)] = await loadFont(font, part);
+    if (part) continue;
     // Ship each font's licence text next to it, as the Open Font License asks.
     try {
-      const res = await fetch(`/fonts/licenses/${f.id}.txt`);
-      if (res.ok) files[`fonts/${f.id}-LICENSE.txt`] = strToU8(await res.text());
+      const res = await fetch(`/fonts/licenses/${font.id}.txt`);
+      if (res.ok) files[`fonts/${font.id}-LICENSE.txt`] = strToU8(await res.text());
     } catch {
       // The page still works without the licence copy.
     }
@@ -162,7 +173,7 @@ export async function exportZip(doc: PageDoc): Promise<ZipExport> {
   const options = {
     mode: "export" as const,
     assetUrl: (a: Asset) => paths.get(a.id) ?? a.dataUrl,
-    fontUrl: (f: FontDef) => `fonts/${f.file}`,
+    fontUrl: (font: FontDef, part?: Alphabet) => inFolder(fontPath(font, part)),
     vcardHref: (b: VCardBlock) => vcards.get(b.id) ?? vcardDataUrl(b),
     socialImageUrl,
     faviconHref: doc.settings.faviconId ? (paths.get(doc.settings.faviconId) ?? null) : null,

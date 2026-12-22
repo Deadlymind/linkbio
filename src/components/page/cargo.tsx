@@ -1,5 +1,6 @@
 "use client";
 import { t } from "@/i18n";
+import { contrast } from "@/lib/bio/color";
 import { BLOCK_INFO } from "@/lib/bio/defaults";
 import { iconSvg } from "@/lib/bio/icons";
 import type { Art as Drawing } from "@/lib/bio/stickers";
@@ -40,6 +41,9 @@ export function drawCargo(cargo: Cargo) {
   );
 }
 
+/** A shape has no white edge. Some are too dark for the sheet in the dark theme. */
+const isDim = (art: Drawing) => art.group === "shapes" && contrast(art.colours[0], "#3f1732") < 2;
+
 /** Stickers on their backing paper. One that is in the hand leaves its place empty. */
 export function StickerSheet({ arts, handle, held }: Hand & { arts: readonly Drawing[] }) {
   return (
@@ -50,7 +54,7 @@ export function StickerSheet({ arts, handle, held }: Hand & { arts: readonly Dra
         return (
           <li key={art.id}>
             <button type="button" className={held?.load === "sticker" && held.art === art.id ? "is-away" : undefined} aria-label={name} title={name} {...handle({ load: "sticker", art: art.id })}>
-              <Art art={art} text={text || undefined} />
+              <Art art={art} text={text || undefined} className={isDim(art) ? "is-dim" : ""} />
             </button>
           </li>
         );

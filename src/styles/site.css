@@ -12,7 +12,8 @@
   flex: none;
   align-items: center;
   gap: 10px;
-  font-family: var(--fat);
+  /* The name looks the same in every language. */
+  font-family: var(--font-bagel), "Fat Stand-in", var(--type);
   font-size: 23px;
   letter-spacing: -0.01em;
   line-height: 1;
@@ -59,6 +60,8 @@
   min-height: 58px;
   padding-inline: 18px;
   font-family: var(--fat);
+  font-weight: 1000;
+  font-synthesis: none;
   font-size: 24px;
 }
 .theme-button svg:last-child,
@@ -84,7 +87,7 @@
   display: block;
   margin-block-end: 8px;
   font-family: var(--fat);
-  font-weight: 800;
+  font-weight: 1000;
   font-synthesis: none;
   font-size: 28px;
   letter-spacing: -0.01em;

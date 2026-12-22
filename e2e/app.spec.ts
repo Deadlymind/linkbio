@@ -121,8 +121,17 @@ test.describe("the home page", () => {
     await expect(page.locator(".desk[data-ready]")).toBeVisible();
     await expect(inside(page).locator("h1")).toHaveText("Uma Teller");
     expect((await stuck(page)).length).toBe(count);
+    // Taken along once more it is the same page, with what was changed over there, and no copy.
+    await row(page, "Prints and postcards").click();
+    await page.getByRole("textbox", { name: "Title", exact: true }).fill("Prints, postcards, a flag");
+    await kept(page);
     await page.goBack();
     await expect(page.getByRole("textbox", { name: "Name on the page" })).toHaveValue("Uma Teller");
+    await page.getByRole("link", { name: "Keep building this" }).first().dblclick();
+    await expect(page.locator(".desk[data-ready]")).toBeVisible();
+    await expect.poll(async () => await buttons(page)).toContain("Prints, postcards, a flag");
+    await page.getByRole("button", { name: "Your pages" }).click();
+    await expect(page.getByRole("dialog").locator(".shelf-tools")).toHaveCount(1);
   });
 
   test("the file of the home page can be taken along", async ({ page }) => {
@@ -155,6 +164,11 @@ test.describe("on a phone, with a finger", () => {
     await fresh(page, before, HOME);
     await settle(page);
     await shoot(page, "linkbio-home-phone-sticker");
+    // The knob for size and turn is not cut off by the edge of the phone.
+    const [knob, screen] = [await page.locator(".is-picked .held-corner").boundingBox(), await page.locator(`iframe[title="${HOME}"]`).boundingBox()];
+    if (!knob || !screen) throw new Error("no knob");
+    expect(knob.x).toBeGreaterThanOrEqual(screen.x);
+    expect(knob.x + knob.width).toBeLessThanOrEqual(screen.x + screen.width);
     // The bar of the picked sticker stands where the tabs were. Done brings them back, and so does a press on the page.
     const bar = page.getByRole("group", { name: "The picked sticker" });
     await bar.getByRole("button", { name: "Larger" }).tap();
@@ -175,8 +189,14 @@ test.describe("on a phone, with a finger", () => {
     const landed = await fresh(page, lemon, HOME);
     expect(Math.hypot(landed.x - to.x, landed.y - to.y)).toBeLessThan(6);
     await expect(bar).toBeVisible();
+    // A press on the page beside it lets go of it.
+    await page.evaluate(() => {
+      const seen: string[] = [];
+      Object.assign(window, { seen });
+      for (const type of ["pointerdown", "pointerup", "pointercancel", "click"]) window.addEventListener(type, (event) => seen.push(`${type} ${(event.target as Element).className || (event.target as Element).tagName}`), true);
+    });
     await page.touchscreen.tap(66, 560);
-    await expect(bar).toBeHidden();
+    await expect(bar, String(await page.evaluate(() => (window as unknown as { seen: string[] }).seen.join(", ")))).toBeHidden();
   });
 
   test("the workspace: edit in the sheet, see it on the page, export", async ({ page }) => {
@@ -290,7 +310,9 @@ test.describe("the workspace", () => {
   test("a word typed just before a reload is still there", async ({ page }) => {
     await openDesk(page, "/builder/?example=shop");
     await row(page, "Shop the autumn collection").click();
-    await page.getByRole("textbox", { name: "Title", exact: true }).pressSequentially(" today");
+    const title = page.getByRole("textbox", { name: "Title", exact: true });
+    await title.press("End");
+    await title.pressSequentially(" today");
     await page.reload();
     await expect(page.locator(".desk[data-ready]")).toBeVisible();
     await expect.poll(async () => (await buttons(page))[0]).toBe("Shop the autumn collection today");
@@ -587,7 +609,13 @@ test.describe("the workspace", () => {
     await shoot(page, "linkbio-kind-card");
     await back();
     await add("Countdown");
-    await field("Counts down to").fill("2031-05-01T18:00");
+    // Typed key by key: month, day and year, then the time.
+    await field("Counts down to").focus();
+    await page.keyboard.type("05012031");
+    await page.keyboard.press("Tab");
+    await page.keyboard.type("0600PM");
+    await expect(field("Counts down to")).toHaveValue("2031-05-01T18:00");
+    await expect(inside(page).locator(".cd__date").last()).toContainText("May 1, 2031");
     await shoot(page, "linkbio-kind-countdown");
     await back();
     await add("FAQ");
@@ -625,6 +653,48 @@ test.describe("the workspace", () => {
     await settle(visitor, 900);
     await shoot(visitor, "linkbio-kinds-file", true);
     expect(problems).toEqual([]);
+  });
+
+  test("two hundred links at once", async ({ page }) => {
+    await openDesk(page);
+    const before = (await buttons(page)).length;
+    await page.getByRole("button", { name: "Links from a list" }).click();
+    const list = page.getByRole("dialog", { name: "Links from a list" });
+    await list.getByRole("textbox", { name: "Your list" }).fill(Array.from({ length: 200 }, (_, at) => `Stall number ${at + 1}, https://example.com/stalls/${at + 1}`).join("\n"));
+    await list.getByRole("button", { name: "Put 200 links on the page" }).click();
+    await expect.poll(async () => (await buttons(page)).length).toBe(before + 200);
+    // Typing in the last of them still keeps up.
+    await row(page, "Stall number 200").click();
+    const title = page.getByRole("textbox", { name: "Title", exact: true });
+    await title.press("End");
+    const started = Date.now();
+    await title.pressSequentially(", by the sea");
+    await expect.poll(async () => (await buttons(page)).at(-1)).toBe("Stall number 200, by the sea");
+    expect(Date.now() - started).toBeLessThan(6000);
+    await settle(page);
+    await shoot(page, "linkbio-many");
+    await undo(page).click();
+    await undo(page).click();
+    await expect.poll(async () => (await buttons(page)).length).toBe(before);
+  });
+
+  test("Polish letters stay in the chosen font, in the file as well", async ({ page }) => {
+    await openDesk(page);
+    await row(page, "Dot Marigold").click();
+    await page.getByRole("textbox", { name: "Display name" }).fill("Łucja Żółw");
+    await expect(inside(page).locator("h1")).toHaveText("Łucja Żółw");
+    await page.keyboard.press("ControlOrMeta+s");
+    const taking = page.getByRole("dialog");
+    const html = await textOf(await downloaded(page, () => taking.getByRole("button", { name: "Download index.html" }).click()));
+    const { visitor, asked } = await published(page, html);
+    const drawn = await visitor.evaluate(() => [...document.fonts].map((face) => `${face.family.replace(/"/g, "")} ${face.unicodeRange.startsWith("U+100") ? "ext" : "basic"} ${face.status}`).sort());
+    expect(drawn).toContain("LB Shrikhand ext loaded");
+    expect(drawn).toContain("LB Shrikhand basic loaded");
+    // The texts have no such letters, so their font brings none along.
+    expect(drawn.filter((one) => one.includes("ext"))).toHaveLength(1);
+    expect(asked).toEqual([]);
+    await settle(visitor, 900);
+    await shoot(visitor, "linkbio-polish");
   });
 
   test("campaign tags are on the links of the file", async ({ page }) => {

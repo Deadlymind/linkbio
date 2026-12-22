@@ -81,12 +81,14 @@
   grid-area: phone;
   position: relative;
 }
+/* It lies on the phone and takes no room of its own. In a low window it stays in sight. */
 .bar-phone {
-  position: absolute;
+  position: sticky;
   z-index: 3;
-  bottom: 30px;
-  left: 50%;
-  translate: -50% 0;
+  bottom: 14px;
+  width: fit-content;
+  height: 52px;
+  margin: -82px auto 30px;
 }
 
 /* On a wide window the tray is no box: its three sheets lie around the phone. */
@@ -459,6 +461,8 @@
   display: inline-block;
   padding-block: 6px;
   font-family: var(--fat);
+  font-weight: 1000;
+  font-synthesis: none;
   font-size: clamp(25px, 2.6vw, 36px);
   line-height: 1.15;
   text-decoration-color: var(--lime);
@@ -598,11 +602,7 @@
     padding-inline: var(--side);
   }
   .care-label {
-    order: -1;
     width: min(100%, 440px);
     justify-self: center;
-  }
-  .care-words {
-    padding-block-start: 0;
   }
 }

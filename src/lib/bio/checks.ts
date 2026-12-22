@@ -2,8 +2,9 @@
 import { plural, t } from "@/i18n";
 import { contrast, lowest } from "./color";
 import { backgroundSamples, buttonSurfaces, READABLE, readableAlternative, readableTheme } from "./look";
+import { getFont, lettersFor } from "./fonts";
 import { pageLinks } from "./links";
-import { pageDescription } from "./render";
+import { pageDescription, renderPage, wordsOf } from "./render";
 import { getArt, paints } from "./stickers";
 import type { Block, PageDoc, Theme } from "./types";
 import { checkUrl } from "./url";
@@ -71,6 +72,14 @@ export function reviewDoc(doc: PageDoc): Issue[] {
     if (contrast(doc.theme.colors.text, paints(art, one.colour, one.second)["1"]) < READABLE) add("warning", "style", t("A sticker behind a text makes it hard to read. Give the sticker another colour or move it away."), one.on);
   }
 
+  const { heading, body } = doc.theme.fonts;
+  const words = wordsOf(renderPage(doc, { mode: "export", noScript: true, assetUrl: () => "", fontUrl: () => "", vcardHref: () => "" }).body);
+  for (const id of new Set([heading, body])) {
+    const font = getFont(id);
+    const { missing } = lettersFor(font, (id === heading ? words.heading : "") + (id === body ? words.text : ""));
+    if (font.file && missing.length) add("info", "style", t("{font} does not have the letters {letters}. They appear in a typeface of the visitor's device.", { font: font.label, letters: missing.slice(0, 6).join(" ") + (missing.length > 6 ? " …" : "") }));
+  }
+
   const now = Date.now();
   for (const b of doc.blocks) {
     if (!b.visible) continue;
@@ -85,8 +94,8 @@ export function reviewDoc(doc: PageDoc): Issue[] {
     if (b.type !== "link") continue;
     const { from, until } = b.schedule;
     if (from && until && Date.parse(until) <= Date.parse(from)) add("error", "blocks", t('Link "{name}" ends before it starts.', { name }), b.id);
-    else if (until && Date.parse(until) <= now) add("info", "blocks", t('Link "{name}" has ended and is not shown any more.', { name }), b.id);
-    else if (from && Date.parse(from) > now) add("info", "blocks", t('Link "{name}" is not shown yet. It appears by itself on its date.', { name }), b.id);
+    else if (until && Date.parse(until) <= now) add("info", "blocks", t('Link "{name}" has ended and is left out of the export.', { name }), b.id);
+    else if (from && Date.parse(from) > now) add("info", "blocks", t('Link "{name}" appears by itself on its date. Until then its address can be found in the source of the page.', { name }), b.id);
     if (b.leading === "thumb" && !b.thumbId) add("info", "blocks", t('Link "{name}" is set to show a thumbnail but has none.', { name }), b.id);
   }
 

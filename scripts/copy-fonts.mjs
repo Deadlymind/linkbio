@@ -2,9 +2,9 @@
 // public/fonts, together with each family's licence text.
 // Run with: node scripts/copy-fonts.mjs
 //
-// The copied files are committed, so a normal build does not need this script. Only the Latin
-// subset of each family is shipped: the builder embeds the fonts a page uses into the exported
-// HTML, and small files keep that export light.
+// The copied files are committed, so a normal build does not need this script. The basic letters of
+// each family are in public/fonts, its other alphabets in public/letters: the builder embeds the
+// fonts a page uses into the exported HTML, and a page only takes along the letters it has.
 import { copyFile, mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -12,6 +12,7 @@ import { fileURLToPath } from "node:url";
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const modules = path.join(root, "node_modules");
 const out = path.join(root, "public", "fonts");
+const others = path.join(root, "public", "letters");
 
 /** [package, source file, output name] */
 const fonts = [
@@ -34,20 +35,42 @@ const fonts = [
   ["@fontsource-variable/rethink-sans", "rethink-sans-latin-wght-normal.woff2", "rethink-sans"],
 ];
 
+/** The other alphabets of the families that have them, as in src/lib/bio/fonts.ts. */
+const all = ["ext", "vietnamese", "cyrillic"];
+const alphabets = {
+  inter: all,
+  outfit: ["ext"],
+  "space-grotesk": ["ext", "vietnamese"],
+  manrope: all,
+  nunito: all,
+  fraunces: ["ext", "vietnamese"],
+  "playfair-display": all,
+  lora: all,
+  "dm-serif-display": ["ext"],
+  "bebas-neue": ["ext"],
+  "jetbrains-mono": all,
+  caveat: ["ext", "cyrillic"],
+  shrikhand: ["ext"],
+  "pixelify-sans": ["ext", "cyrillic"],
+  syne: ["ext"],
+  "rethink-sans": ["ext"],
+};
+
 await mkdir(path.join(out, "licenses"), { recursive: true });
+await mkdir(others, { recursive: true });
 const lines = [];
 for (const [pkg, file, name] of fonts) {
   await copyFile(path.join(modules, pkg, "files", file), path.join(out, `${name}.woff2`));
+  for (const one of alphabets[name] ?? []) {
+    const source = file.replace("-latin-", `-${one === "ext" ? "latin-ext" : one}-`);
+    await copyFile(path.join(modules, pkg, "files", source), path.join(others, `${name}-${one}.woff2`));
+  }
   await copyFile(path.join(modules, pkg, "LICENSE"), path.join(out, "licenses", `${name}.txt`));
   const meta = JSON.parse(await readFile(path.join(modules, pkg, "package.json"), "utf8"));
   lines.push(`${name}.woff2  ${meta.fontName ?? name}  ${meta.license ?? "OFL-1.1"}  (from ${pkg}@${meta.version})`);
 }
-// Accented letters for the app's own headings. Exported pages do not use this file.
-const own = path.join(root, "src", "app", "fonts");
-await mkdir(own, { recursive: true });
-await copyFile(path.join(modules, "@fontsource/bagel-fat-one", "files", "bagel-fat-one-latin-ext-400-normal.woff2"), path.join(own, "bagel-fat-one-latin-ext.woff2"));
 await writeFile(
   path.join(out, "licenses", "README.txt"),
-  `Fonts bundled with LinkBio (Latin subsets, WOFF2). Licence texts are in this folder.\n\n${lines.join("\n")}\n`,
+  `Fonts bundled with LinkBio (WOFF2). Licence texts are in this folder. The files in /letters are further alphabets of the same families.\n\n${lines.join("\n")}\n`,
 );
 console.log(`copied ${fonts.length} fonts`);

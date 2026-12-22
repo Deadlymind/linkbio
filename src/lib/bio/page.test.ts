@@ -4,6 +4,7 @@ import { DEFAULT_CAMPAIGN } from "./campaign";
 import { reviewDoc } from "./checks";
 import { createBlock, createDoc } from "./defaults";
 import { EXAMPLES, getExample } from "./examples";
+import { fontPath, getFont, lettersFor } from "./fonts";
 import { requests } from "./measure";
 import { MAX_STICKERS, normalizeDoc, usedAssetIds } from "./normalize";
 import { across, type RenderOptions, renderPage } from "./render";
@@ -41,10 +42,20 @@ describe("a page from the first version", () => {
     expect(html).not.toContain("utm_");
   });
 
-  it("still leaves out what was hidden or over", () => {
-    const { html } = render(doc);
+  it("still leaves out what was hidden, and shows by date what has one", () => {
+    const { html } = render(doc, { now: Date.parse("2020-01-01") });
     expect(html).not.toContain("Secret stock list");
     expect(html).toMatch(/data-until="\d+" hidden/);
+  });
+
+  it("leaves a link out of the file once its last day is over", () => {
+    const block = doc.blocks.find((b) => b.type === "link" && b.schedule.until);
+    if (block?.type !== "link") throw new Error("no link with an end");
+    const end = Date.parse(block.schedule.until);
+    expect(render(doc, { now: end - 1000 }).html).toContain(block.title);
+    expect(render(doc, { now: end }).html).not.toContain(block.title);
+    // The workspace still shows it, with a note.
+    expect(render(doc, { mode: "preview", now: end }).html).toContain("blk--sched");
   });
 
   it("opens again after it was saved by this version", () => expect(normalizeDoc(clone(doc))).toEqual(doc));
@@ -212,6 +223,49 @@ describe("renderPage", () => {
     const size = (name: string) => Number(/100cqw\/([\d.]+)/.exec(render({ ...example, profile: { ...example.profile, name } }).css)![1]);
     expect(size("Donaudampfschifffahrtsgesellschaft")).toBeGreaterThan(size("Dot Marigold") * 3);
     expect(size("ドット・マリーゴールドの部屋")).toBeGreaterThan(size("Dot"));
+  });
+});
+
+describe("fonts and their alphabets", () => {
+  const base = createDoc();
+  const page = (name: string, bio: string, heading = "shrikhand", body = "inter"): PageDoc => ({ ...base, profile: { ...base.profile, name, bio }, theme: { ...base.theme, fonts: { ...base.theme.fonts, heading, body } } });
+  const asked = (doc: PageDoc, mode: RenderOptions["mode"] = "export") => {
+    const files: string[] = [];
+    renderPage(doc, { ...options, mode, fontUrl: (font, part) => (files.push(fontPath(font, part)), "") });
+    return files;
+  };
+
+  it("puts an alphabet into the file only when the page has such letters", () => {
+    expect(asked(page("Zoë Müller", "Crème brûlée – 5 €"))).toEqual(["/fonts/shrikhand.woff2", "/fonts/inter.woff2"]);
+    expect(asked(page("Łucja Żółw", "Hello"))).toEqual(["/fonts/shrikhand.woff2", "/letters/shrikhand-ext.woff2", "/fonts/inter.woff2"]);
+    expect(asked(page("Hello", "Привіт, світе"))).toEqual(["/fonts/shrikhand.woff2", "/fonts/inter.woff2", "/letters/inter-cyrillic.woff2"]);
+    expect(asked(page("Hello", "Đây là trang của tôi. Mọi thứ ở đây."))).toEqual(["/fonts/shrikhand.woff2", "/fonts/inter.woff2", "/letters/inter-vietnamese.woff2"]);
+    // In Croatian the same letter comes from the smaller file.
+    expect(asked(page("Hello", "Đak"))).toEqual(["/fonts/shrikhand.woff2", "/fonts/inter.woff2", "/letters/inter-ext.woff2"]);
+    expect(asked(page("Łucja", "Żółw", "system", "system-serif"))).toEqual([]);
+  });
+
+  it("gives an alphabet its range, after the basic letters", () => {
+    const { css } = render(page("Łucja", "Hello"));
+    expect(css.match(/@font-face\{font-family:"LB Shrikhand"[^}]*\}/g)?.map((rule) => /unicode-range:U\+100-130/.test(rule))).toEqual([false, true]);
+  });
+
+  it("does not count what is hidden", () => {
+    const block = { ...createBlock("header"), text: "Żółw", visible: false } as Block;
+    expect(asked({ ...page("Hello", "Hello"), blocks: [block] })).toHaveLength(2);
+    expect(asked({ ...page("Hello", "Hello"), blocks: [{ ...block, visible: true }] })).toContain("/letters/shrikhand-ext.woff2");
+  });
+
+  it("lets the workspace have every alphabet, for the browser to choose from", () => {
+    expect(asked(page("Hello", "Hello"), "preview")).toEqual(["/fonts/shrikhand.woff2", "/letters/shrikhand-ext.woff2", "/fonts/inter.woff2", "/letters/inter-ext.woff2", "/letters/inter-vietnamese.woff2", "/letters/inter-cyrillic.woff2"]);
+  });
+
+  it("says which letters a font does not have", () => {
+    const said = (doc: PageDoc) => reviewDoc(doc).map((one) => one.message).filter((message) => message.includes("does not have the letters"));
+    expect(said(page("Łucja Żółw", "Привіт"))).toEqual([]);
+    expect(said(page("Привіт", "Привіт"))).toEqual(["Shrikhand does not have the letters П р и в і т. They appear in a typeface of the visitor's device."]);
+    expect(said(page("Привіт", "你好", "system", "system"))).toEqual([]);
+    expect(lettersFor(getFont("outfit"), "Mọi")).toEqual({ parts: [], missing: ["ọ"] });
   });
 });
 
