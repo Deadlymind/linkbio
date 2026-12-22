@@ -24,6 +24,7 @@ export function LinksWindow({ doc, text, onText, onAdd, onClose }: { doc: PageDo
   const chosen = list.entries.filter((one) => isHeading(one) || !left || !one.double);
   const links = chosen.filter((one) => !isHeading(one)).length;
   const doubles = list.entries.some((one) => !isHeading(one) && one.double);
+  const known = !links && list.entries.some((one) => !isHeading(one));
   const room = blockRoom(doc);
   const fits = !links || linkBlocks(chosen, { row, icons }).length <= room;
   const open = async (picked: File) => {
@@ -62,7 +63,7 @@ export function LinksWindow({ doc, text, onText, onAdd, onClose }: { doc: PageDo
         </div>
         <div className="links-found">
           <p className="legend" role="status">
-            {links ? plural(links, "{count} link for your page", "{count} links for your page") : text.trim() ? t("No links found yet") : t("What is found appears here.")}
+            {links ? plural(links, "{count} link for your page", "{count} links for your page") : known ? t("All of these links are on the page already") : text.trim() ? t("No links found yet") : t("What is found appears here.")}
           </p>
           <Found list={list} left={left} />
         </div>
@@ -74,7 +75,7 @@ export function LinksWindow({ doc, text, onText, onAdd, onClose }: { doc: PageDo
           {doubles ? <Switch label="Leave out what is there twice" checked={left} onChange={setLeft} /> : null}
         </div>
         <button type="button" className="btn btn-main" disabled={!links || !fits} onClick={() => onAdd(chosen, { row, icons })}>
-          {!links ? t("Paste a link to begin") : fits ? plural(links, "Put {count} link on the page", "Put {count} links on the page") : plural(room, "The page has room for {count} more block", "The page has room for {count} more blocks")}
+          {known ? t("Nothing new to add") : !links ? t("Paste a link to begin") : fits ? plural(links, "Put {count} link on the page", "Put {count} links on the page") : plural(room, "The page has room for {count} more block", "The page has room for {count} more blocks")}
         </button>
       </div>
     </Window>

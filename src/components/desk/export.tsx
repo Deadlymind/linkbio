@@ -263,7 +263,8 @@ function ShareCard({ desk }: { desk: Desk }) {
     <div className="export-card">
       <div className="card-in" style={{ aspectRatio: `${CARD_WIDTH} / ${CARD_HEIGHT}` }}>
         {card ? (
-          <div role="img" aria-label={t("Share card with the name, the first lines and the stickers of the page")} ref={(element) => element?.replaceChildren(card.canvas)} />
+          // eslint-disable-next-line @next/next/no-img-element -- drawn on this device a moment ago
+          <img src={card.jpeg} width={CARD_WIDTH} height={CARD_HEIGHT} alt={t("Share card with the name, the first lines and the stickers of the page")} />
         ) : (
           <p className="note">{failed ? "The card could not be drawn." : "Drawing the card…"}</p>
         )}

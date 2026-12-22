@@ -201,8 +201,8 @@ export function useDesk(): Desk {
       const at = Math.max(Date.now(), (mine.seen ?? 0) + 1);
       const { doc: last } = latest.current;
       const page = mine.elsewhere ? { ...last, id: uid("p"), name: t("{name} (this window)", { name: last.name }).slice(0, 80) } : last;
-      saveNow({ ...page, updatedAt: at });
       setCurrentId(page.id);
+      saveNow({ ...page, updatedAt: at });
       if (page === last) mine.seen = at;
       line.current?.postMessage({ id: page.id, at });
     };

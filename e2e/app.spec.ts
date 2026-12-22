@@ -163,6 +163,9 @@ test.describe("the home page", () => {
     await page.getByRole("textbox", { name: "Your list" }).fill("Our shop https://example.com/shop\njavascript:alert(1)\nnews.example.com\nhttps://example.com/shop");
     await page.getByRole("button", { name: "Put 2 links on the page" }).click();
     expect((await buttons(page, HOME)).slice(-2)).toEqual(["Our shop", "news.example.com"]);
+    // The same list has nothing new now, and says so.
+    await expect(page.getByText("All of these links are on the page already")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Nothing new to add" })).toBeDisabled();
     await expect(inside(page, HOME).locator('a[href^="javascript"]')).toHaveCount(0);
   });
 });
@@ -291,7 +294,8 @@ test.describe("the workspace", () => {
       await visitor.setViewportSize({ width, height: 800 });
       const out = await visitor.evaluate(() => [...document.querySelectorAll(".page *:not(.st, .st *)")].filter((one) => one.getBoundingClientRect().right > innerWidth + 1 || one.getBoundingClientRect().left < -1).map((one) => one.className));
       expect(out).toEqual([]);
-      expect(await visitor.evaluate(() => getComputedStyle(document.body).overflowX)).toBe("hidden");
+      // Not even a finger can push it sideways: there is nothing beside it.
+      expect(await visitor.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
     }
     await visitor.close();
     expect(problems).toEqual([]);
@@ -327,6 +331,26 @@ test.describe("the workspace", () => {
     await expect.poll(async () => (await buttons(page))[0]).toBe("Shop the autumn collection today");
     await kept(page);
     expect(new URL(page.url()).search).toBe("");
+    // Under load a database can lose what it is told while the window closes.
+    await page.evaluate(() =>
+      addEventListener(
+        "pagehide",
+        () => {
+          IDBDatabase.prototype.transaction = () => {
+            throw new DOMException("closing", "InvalidStateError");
+          };
+        },
+        { capture: true },
+      ),
+    );
+    await row(page, "Shop the autumn collection").click();
+    await title.press("End");
+    await title.pressSequentially(", all of it");
+    await page.reload();
+    await expect(page.locator(".desk[data-ready]")).toBeVisible();
+    await expect.poll(async () => (await buttons(page))[0]).toBe("Shop the autumn collection today, all of it");
+    // The copy that helped is not needed any more.
+    expect(await page.evaluate(() => Object.keys(localStorage).filter((key) => key.startsWith("linkbio:doc:")))).toEqual([]);
   });
 
   test("a page of the first version opens with everything on it", async ({ page }) => {

@@ -31,6 +31,7 @@ export function Paste({ doc, onAdd }: { doc: PageDoc; onAdd: (entries: (FoundLin
   const list = useMemo(() => readLinks(late, doc), [late, doc]);
   const fresh = list.entries.filter((one) => isHeading(one) || !one.double);
   const links = fresh.filter((one) => !isHeading(one)).length;
+  const known = !links && list.entries.some((one) => !isHeading(one));
   const room = blockRoom(doc);
   const fits = !links || linkBlocks(fresh, OPTIONS).length <= room;
   return (
@@ -45,11 +46,11 @@ export function Paste({ doc, onAdd }: { doc: PageDoc; onAdd: (entries: (FoundLin
       </label>
       <div className="paste-found">
         <p className="legend" aria-live="polite">
-          {links ? plural(links, "{count} button for your page", "{count} buttons for your page") : t("No links found yet")}
+          {links ? plural(links, "{count} button for your page", "{count} buttons for your page") : known ? t("All of these links are on the page already") : t("No links found yet")}
         </p>
         <Found list={list} left />
         <button type="button" className="btn btn-plum" onClick={() => onAdd(fresh, OPTIONS)} disabled={!links || !fits}>
-          {!links ? t("Paste a link to begin") : fits ? plural(links, "Put {count} link on the page", "Put {count} links on the page") : plural(room, "The page has room for {count} more block", "The page has room for {count} more blocks")}
+          {known ? t("Nothing new to add") : !links ? t("Paste a link to begin") : fits ? plural(links, "Put {count} link on the page", "Put {count} links on the page") : plural(room, "The page has room for {count} more block", "The page has room for {count} more blocks")}
         </button>
       </div>
     </section>

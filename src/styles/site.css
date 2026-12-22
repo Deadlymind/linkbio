@@ -74,7 +74,7 @@
 
 .site-foot {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-columns: minmax(16em, 1fr) minmax(0, auto);
   gap: 20px 48px;
   align-items: end;
   padding: 52px var(--side) 44px;

@@ -416,10 +416,14 @@
 [dir="rtl"] .fan-control svg {
   transform: scaleX(-1);
 }
+.fan-name {
+  min-width: 0;
+}
 .fan-name strong {
   display: block;
-  font-size: 38px;
+  font-size: clamp(26px, 8.6vw, 38px);
   line-height: 1.1;
+  overflow-wrap: anywhere;
 }
 .fan-name span {
   color: var(--muted);

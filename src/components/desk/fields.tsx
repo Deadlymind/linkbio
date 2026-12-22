@@ -174,7 +174,7 @@ export function SliderField({ label, value, onChange, min, max, step = 1, unit }
       </div>
       <div className="slider-in">
         <input id={id} type="range" min={min} max={max} step={step} value={value} style={{ "--at": `${((value - min) / (max - min)) * 100}%` } as CSSProperties} onChange={(event) => onChange(Number(event.target.value))} />
-        <span className="slider-number">
+        <span className="slider-number" dir="ltr">
           <input
             className="input"
             type="text"

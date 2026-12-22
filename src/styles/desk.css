@@ -48,6 +48,9 @@ body:has(.desk) {
   font-weight: 700;
   text-overflow: ellipsis;
 }
+.bar-pages {
+  flex: none;
+}
 .bar-name:hover {
   border-color: var(--edge);
 }
@@ -67,9 +70,11 @@ body:has(.desk) {
   flex: none;
 }
 .bar-kept span {
+  display: -webkit-box;
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  line-height: 1.25;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
 }
 .bar-kept[data-state="refused"] {
   color: var(--alarm);
@@ -385,6 +390,9 @@ body:has(.desk) {
   min-height: 42px;
   text-decoration: none;
 }
+.back svg {
+  flex: none;
+}
 .back:hover {
   text-decoration: underline;
 }
@@ -531,9 +539,6 @@ body:has(.desk) {
   border-radius: 8px;
   cursor: pointer;
   touch-action: pan-y;
-}
-[dir="rtl"] :is(.desk, .window) input[type="range"] {
-  --fill: linear-gradient(-90deg, var(--accent) var(--at), var(--line) var(--at));
 }
 :is(.desk, .window) input[type="range"]::-webkit-slider-thumb {
   appearance: none;
@@ -1446,7 +1451,7 @@ body:has(.desk) {
   border-radius: 20px;
   background: var(--paper-2);
 }
-.card-in canvas {
+.card-in img {
   width: 100%;
   height: auto;
 }
@@ -1634,7 +1639,7 @@ body:has(.desk) {
     padding-inline-end: 8px;
   }
   .desk .tabs button {
-    flex: 1 1 0;
+    flex: 1 1 auto;
     flex-direction: column;
     gap: 3px;
     min-width: 0;
@@ -1667,7 +1672,7 @@ body:has(.desk) {
   .editor-tools .icon-button {
     width: 42px;
   }
-  .row {
+  .row:not(.row-profile) {
     grid-template-columns: 34px minmax(0, 1fr) 44px 44px;
   }
   .choices label,
@@ -1762,6 +1767,32 @@ body:has(.desk) {
   }
   .bar-kept {
     flex: 1;
+  }
+}
+/* The narrowest phones: the sign for saved work sits on the corner of the pages button, and the way back is its arrow. */
+@media (max-width: 359px) {
+  .bar-kept {
+    position: absolute;
+    inset-block-start: 3px;
+    inset-inline-start: 38px;
+  }
+  .bar-kept svg {
+    width: 14px;
+    height: 14px;
+    stroke-width: 3;
+  }
+  .bar-pages {
+    margin-inline-end: auto;
+  }
+  .back span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .back {
+    min-width: 44px;
   }
 }
 /* Too low for everything at once: then the page scrolls like any other. */

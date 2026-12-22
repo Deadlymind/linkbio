@@ -306,7 +306,7 @@ function Back({ onBack }: { onBack: () => void }) {
   return (
     <button type="button" className="text-button back" onClick={onBack}>
       <ArrowLeft className="flips" size={20} aria-hidden="true" />
-      All blocks
+      <span>All blocks</span>
     </button>
   );
 }

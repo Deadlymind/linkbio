@@ -15,6 +15,8 @@ const DOCS = "docs";
 const META = "meta";
 const CURRENT_KEY = "linkbio:current";
 const LS_PREFIX = "linkbio:doc:";
+/** Letters that a page may have in localStorage next to the database. More would leave no room there for anything else. */
+const MOST_BESIDE = 2_000_000;
 
 let dbPromise: Promise<IDBDatabase | null> | null = null;
 /** The open database, for a page that is closing and cannot wait for anything. */
@@ -59,15 +61,17 @@ function openDb(): Promise<IDBDatabase | null> {
 export const wakeStorage = (): void => void openDb();
 
 /**
- * Pages in localStorage: from a window that closed before the database was open, or from a time
- * when there was none. They move to the others. One that cannot be read stays where it is.
+ * Pages in localStorage, all or only one: from a window that closed (see `saveNow`), or from a time
+ * when there was no database. They move to the others, unless a newer version is there. One that
+ * cannot be read stays where it is.
  */
-async function bringOver(db: IDBDatabase): Promise<void> {
+async function bringOver(db: IDBDatabase, only?: string): Promise<void> {
   try {
-    for (const key of Object.keys(localStorage)) {
-      if (!key.startsWith(LS_PREFIX)) continue;
+    for (const key of only ? [LS_PREFIX + only] : Object.keys(localStorage)) {
+      const text = key.startsWith(LS_PREFIX) ? localStorage.getItem(key) : null;
+      if (!text) continue;
       try {
-        const doc = normalizeDoc(JSON.parse(localStorage.getItem(key) ?? "null"));
+        const doc = normalizeDoc(JSON.parse(text));
         const tx = db.transaction([DOCS, META], "readwrite");
         const finished = done(tx);
         const stored = (await request(tx.objectStore(META).get(doc.id))) as DocMeta | undefined;
@@ -145,6 +149,7 @@ export async function listDocs(): Promise<DocMeta[]> {
 /** The page as it was stored, or null when there is none with this id. Throws a DocError when it cannot be read. */
 export async function loadDoc(id: string): Promise<PageDoc | null> {
   const db = await openDb();
+  if (db) await bringOver(db, id);
   const raw: unknown = db ? await request(db.transaction(DOCS, "readonly").objectStore(DOCS).get(id)) : JSON.parse(localStorage.getItem(LS_PREFIX + id) ?? "null");
   return raw ? normalizeDoc(raw) : null;
 }
@@ -164,6 +169,7 @@ export async function saveDoc(doc: PageDoc, seen: number | null = null): Promise
     localStorage.setItem(key, JSON.stringify(clean));
     return true;
   }
+  await bringOver(db, clean.id);
   const tx = db.transaction([DOCS, META], "readwrite");
   const finished = done(tx);
   if (seen !== null) {
@@ -179,14 +185,21 @@ export async function saveDoc(doc: PageDoc, seen: number | null = null): Promise
   return true;
 }
 
-/** Stores the page without waiting for anything first, for a window that is about to close. */
+/**
+ * Stores the page without waiting for anything first, for a window that is about to close. What a database is told in
+ * that moment can get lost. localStorage has it at once, so a copy goes there. Whoever opens or stores the page next
+ * takes it over.
+ */
 export function saveNow(doc: PageDoc): void {
   const clean = pruned(doc);
   try {
-    if (!opened) {
-      localStorage.setItem(LS_PREFIX + clean.id, JSON.stringify(clean));
-      return;
-    }
+    const text = JSON.stringify(clean);
+    if (!opened || text.length <= MOST_BESIDE) localStorage.setItem(LS_PREFIX + clean.id, text);
+  } catch {
+    // No room there. The database is still asked.
+  }
+  try {
+    if (!opened) return;
     const tx = opened.transaction([DOCS, META], "readwrite");
     tx.objectStore(DOCS).put(clean);
     tx.objectStore(META).put(metaOf(clean));
@@ -199,10 +212,12 @@ export function saveNow(doc: PageDoc): void {
 
 export async function deleteDoc(id: string): Promise<void> {
   const db = await openDb();
-  if (!db) {
+  try {
     localStorage.removeItem(LS_PREFIX + id);
-    return;
+  } catch {
+    // Without localStorage there is no copy either.
   }
+  if (!db) return;
   const tx = db.transaction([DOCS, META], "readwrite");
   tx.objectStore(DOCS).delete(id);
   tx.objectStore(META).delete(id);
