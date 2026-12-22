@@ -66,6 +66,8 @@ export function useCarry<T>(options: Options<T>) {
       dragged.current = false;
       if (event.button !== 0 || !event.isPrimary) return;
       const box = event.currentTarget.getBoundingClientRect();
+      // From here on every move is told to this button, also when a quick hand has long left it.
+      event.currentTarget.setPointerCapture(event.pointerId);
       trip.current = { cargo, id: event.pointerId, from: { x: event.clientX, y: event.clientY }, home: { x: box.left + box.width / 2, y: box.top + box.height / 2 }, away: false, touch: event.pointerType === "touch" };
     },
     onPointerMove: (event: Pointed<HTMLElement>) => {
@@ -76,7 +78,6 @@ export function useCarry<T>(options: Options<T>) {
         if (Math.hypot(point.x - now.from.x, point.y - now.from.y) < (now.touch ? 10 : 5)) return;
         now.away = true;
         dragged.current = true;
-        event.currentTarget.setPointerCapture(event.pointerId);
         setHeld(cargo);
       }
       place(point);

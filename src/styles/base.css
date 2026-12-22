@@ -85,6 +85,8 @@ body {
   background: var(--ground);
   color: var(--ink);
   font-family: var(--type);
+  /* The text face turns "(1)" into a circled one, also in lists that people paste. */
+  font-variant-ligatures: no-common-ligatures;
   font-size: 17px;
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
@@ -125,6 +127,7 @@ h2,
   font-family: var(--fat);
   font-weight: 800;
   font-synthesis: none;
+  font-variant-ligatures: normal;
   letter-spacing: -0.012em;
   text-wrap: balance;
 }
@@ -370,6 +373,10 @@ a:hover {
 .choice:disabled {
   opacity: 0.55;
   cursor: not-allowed;
+}
+
+.choice > svg {
+  flex: none;
 }
 
 /* Fields */

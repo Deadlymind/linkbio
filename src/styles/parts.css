@@ -16,7 +16,7 @@
 }
 .phone-screen {
   position: relative;
-  overflow: hidden;
+  overflow: clip;
   border-radius: calc(46px * var(--scale));
   /* Keeps the round corners over a moving frame in Safari. */
   isolation: isolate;
@@ -44,7 +44,8 @@
   position: relative;
   width: calc(var(--w) * var(--scale) * 1px);
   height: calc(var(--h) * var(--scale) * 1px);
-  overflow: hidden;
+  /* Not even a focused handle outside may scroll it: the frame in it scrolls instead. */
+  overflow: clip;
   background: var(--paper);
   direction: ltr;
 }
@@ -421,6 +422,12 @@ button.piece:hover {
   box-shadow: none;
   color: var(--ink);
   min-height: 48px;
+}
+.found .found-more {
+  min-height: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--ink);
 }
 .found .is-double strong {
   font-weight: 550;

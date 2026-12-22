@@ -2,7 +2,7 @@
 import { createBlock, uid } from "./defaults";
 import type { FoundHeading, FoundLink } from "./links";
 import { linkBlocks } from "./links";
-import { MAX_STICKERS } from "./normalize";
+import { MAX_BLOCKS, MAX_STICKERS } from "./normalize";
 import type { Look } from "./remix";
 import { starterBlock, starterSticker } from "./starter";
 import { getArt } from "./stickers";
@@ -55,11 +55,14 @@ export function restack(doc: PageDoc, id: string, top: boolean): PageDoc {
 
 export const changeBlock = (doc: PageDoc, id: string, change: (block: Block) => Block): PageDoc => ({ ...doc, blocks: doc.blocks.map((block) => (block.id === id ? change(block) : block)) });
 
-/** Puts blocks in front of another one, or at the end. */
+/** How many more blocks the page can take. */
+export const blockRoom = (doc: PageDoc): number => Math.max(0, MAX_BLOCKS - doc.blocks.length);
+
+/** Puts blocks in front of another one, or at the end. No more than can be read again when the page is opened. */
 export function insertBlocks(doc: PageDoc, blocks: readonly Block[], before: string | null = null): PageDoc {
   const at = before === null ? -1 : doc.blocks.findIndex((block) => block.id === before);
   const index = at < 0 ? doc.blocks.length : at;
-  return { ...doc, blocks: [...doc.blocks.slice(0, index), ...blocks, ...doc.blocks.slice(index)] };
+  return { ...doc, blocks: [...doc.blocks.slice(0, index), ...blocks.slice(0, blockRoom(doc)), ...doc.blocks.slice(index)] };
 }
 
 /** Takes a block away, and with it the stickers that were stuck to it. */
@@ -77,7 +80,7 @@ export function moveBlock(doc: PageDoc, id: string, to: number): PageDoc {
 /** A copy of a block right below it. Parts inside it get names of their own. */
 export function copyBlock(doc: PageDoc, id: string): { doc: PageDoc; copy: Block } | null {
   const at = doc.blocks.findIndex((block) => block.id === id);
-  if (at < 0) return null;
+  if (at < 0 || !blockRoom(doc)) return null;
   const copy = structuredClone(doc.blocks[at]);
   copy.id = uid("b");
   if (copy.type === "grid" || copy.type === "faq" || copy.type === "social") for (const item of copy.items) item.id = uid("i");
@@ -85,6 +88,20 @@ export function copyBlock(doc: PageDoc, id: string): { doc: PageDoc; copy: Block
 }
 
 export const newBlock = (type: BlockType): Block => starterBlock(createBlock(type));
+
+/** One grid holds this many pictures. */
+export const GRID_MAX = 24;
+
+/** Blocks for pictures: one stands by itself, several share a grid, and very many take more than one. */
+export function pictureBlocks(assets: readonly Asset[]): Block[] {
+  if (assets.length === 1) return [{ ...createBlock("image"), assetId: assets[0].id } as Block];
+  const blocks: Block[] = [];
+  for (let from = 0; from < assets.length; from += GRID_MAX) {
+    const items = assets.slice(from, from + GRID_MAX).map((one) => ({ id: uid("i"), assetId: one.id, alt: "", url: "" }));
+    blocks.push({ ...createBlock("grid"), items } as Block);
+  }
+  return blocks;
+}
 
 /** Links that were read from a list, as buttons on the page. */
 export const addLinks = (doc: PageDoc, entries: readonly (FoundLink | FoundHeading)[], options: { row: boolean; icons: boolean }, before: string | null = null): PageDoc => insertBlocks(doc, linkBlocks(entries, options), before);

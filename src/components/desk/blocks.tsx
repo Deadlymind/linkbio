@@ -8,15 +8,18 @@ import type { Cargo, Hand } from "@/components/page/cargo";
 import { t } from "@/i18n";
 import { toast } from "@/kit";
 import { BLOCK_INFO, BLOCK_ORDER, blockSummary } from "@/lib/bio/defaults";
-import { changeBlock, copyBlock, moveBlock, newBlock, removeBlock } from "@/lib/bio/edit";
+import { blockRoom, changeBlock, copyBlock, moveBlock, newBlock, removeBlock } from "@/lib/bio/edit";
 import { iconSvg } from "@/lib/bio/icons";
 import { pageLinks } from "@/lib/bio/links";
+import { MAX_BLOCKS } from "@/lib/bio/normalize";
 import type { Asset, Block, PageDoc } from "@/lib/bio/types";
 import { BlockFields } from "./block-fields";
 import { ProfileFields } from "./profile";
 import type { Desk } from "./store";
 
 const Glyph = ({ icon, size = 20 }: { icon: string; size?: number }) => <span className="glyph" aria-hidden="true" dangerouslySetInnerHTML={{ __html: iconSvg(icon, { size }) }} />;
+
+export const sayFull = () => toast.error(t("This page is full."), { description: t("It holds {count} blocks. Delete one first.", { count: MAX_BLOCKS }) });
 
 /** What can be done with a whole block, wherever it is asked for. */
 export function useBlocks(desk: Desk, select: (id: string | null) => void) {
@@ -30,6 +33,10 @@ export function useBlocks(desk: Desk, select: (id: string | null) => void) {
       if (from >= 0 && to >= 0 && to < doc.blocks.length) set((now) => moveBlock(now, id, to));
     },
     copy: (id: string) => {
+      if (!blockRoom(doc)) {
+        sayFull();
+        return;
+      }
       const made = copyBlock(doc, id);
       if (!made) return;
       set(made.doc);

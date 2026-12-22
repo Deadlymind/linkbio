@@ -395,6 +395,8 @@ export interface StickerLook {
   text?: string;
   /** Without the white edge. Shapes never have one. */
   bare?: boolean;
+  /** Without its word: a canvas writes that itself, in the font of the page. */
+  wordless?: boolean;
   /** Attributes for the svg element. */
   attrs?: string;
   /** Style of the word. Pages use their heading font. */
@@ -412,7 +414,7 @@ export function stickerSvg(art: Art, look: StickerLook = {}): string {
     ? `<g fill="#fff" stroke="#fff">${art.body.map(({ d, line, round }) => (line ? `<path d="${d}" fill="none" stroke-width="${line + 8}"/>` : `<path d="${d}" stroke-width="${(round ?? 0) + 8}"/>`)).join("")}</g>`
     : "";
   const text = art.word ? Array.from(look.text?.trim() || art.word.text).slice(0, WORD_MAX).join("") : "";
-  const word = art.word
+  const word = art.word && !look.wordless
     ? `<text x="${art.word.x}" y="${art.word.y}" text-anchor="middle" dominant-baseline="central" fill="${colours.on}" font-size="${wordSize(art, text)}"${look.font ? ` style="${look.font}"` : ""}>${escape(text)}</text>`
     : "";
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"${look.attrs ? ` ${look.attrs}` : ""}><g stroke-linecap="round" stroke-linejoin="round">${rim}${art.body.map(draw).join("")}${(art.inside ?? []).map(draw).join("")}</g>${word}</svg>`;

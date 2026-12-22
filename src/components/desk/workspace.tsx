@@ -1,4 +1,5 @@
 "use client";
+import dynamic from "next/dynamic";
 import { Check, CloudAlert, Eye, Files, LayoutList, Loader, Monitor, Paintbrush, Play, Redo2, Settings2, Smartphone, Sticker as StickerIcon, Tablet, Undo2 } from "lucide-react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { type Cargo, drawCargo } from "@/components/page/cargo";
@@ -12,23 +13,21 @@ import { Flyout } from "@/components/site/flyout";
 import { plural, t } from "@/i18n";
 import { type How, toast, useCommands, useIntake } from "@/kit";
 import type { Issue } from "@/lib/bio/checks";
-import { uid } from "@/lib/bio/defaults";
-import { addAsset, addLinks, dressAs, insertBlocks, makeSticker, newBlock, pictureSticker } from "@/lib/bio/edit";
+import { addAsset, addLinks, blockRoom, dressAs, insertBlocks, makeSticker, pictureBlocks, pictureSticker } from "@/lib/bio/edit";
 import { ImageError } from "@/lib/bio/images";
 import { DocError } from "@/lib/bio/normalize";
 import { saveDoc } from "@/lib/bio/storage";
 import type { Asset, Block } from "@/lib/bio/types";
 import { useMedia } from "@/lib/hooks";
 import { useLocale } from "@/use-locale";
-import { BlocksPanel, useBlocks } from "./blocks";
-import { Crop, type Cropping, cropping } from "./crop";
-import { ExportWindow, type ExportTab } from "./export";
+import { BlocksPanel, sayFull, useBlocks } from "./blocks";
+import type { Cropping } from "./crop";
+import type { ExportTab } from "./export";
 import { readPictures } from "./fields";
-import { LinksWindow, readList } from "./links";
+import { readBackup, readList } from "./files";
 import { useLooks } from "./looks";
 import { PagePanel } from "./page-settings";
-import { PagesWindow, readBackup } from "./pages";
-import { PictureChoice, type PictureUse } from "./picture-choice";
+import type { PictureUse } from "./picture-choice";
 import { StickersPanel } from "./stickers";
 import { type Keeping, useDesk } from "./store";
 import { StylePanel } from "./style";
@@ -38,6 +37,20 @@ type Left = "blocks" | "page";
 type Right = "style" | "stickers";
 type Size = "phone" | "tablet" | "desktop";
 type Open = { window: "pages" } | { window: "export"; tab: ExportTab } | { window: "links"; text: string } | { window: "pictures"; files: File[] } | { window: "crop"; source: Cropping };
+
+/** The windows come when somebody opens one, or a moment after the page is there. */
+const WINDOWS = {
+  pages: () => import("./pages"),
+  export: () => import("./export"),
+  links: () => import("./links"),
+  pictures: () => import("./picture-choice"),
+  crop: () => import("./crop"),
+} satisfies Record<Open["window"], () => Promise<unknown>>;
+const PagesWindow = dynamic(() => import("./pages").then((part) => part.PagesWindow), { ssr: false });
+const ExportWindow = dynamic(() => import("./export").then((part) => part.ExportWindow), { ssr: false });
+const LinksWindow = dynamic(() => import("./links").then((part) => part.LinksWindow), { ssr: false });
+const PictureChoice = dynamic(() => import("./picture-choice").then((part) => part.PictureChoice), { ssr: false });
+const Crop = dynamic(() => import("./crop").then((part) => part.Crop), { ssr: false });
 
 const SIZES: readonly { size: Size; name: string; Icon: typeof Tablet }[] = [
   { size: "phone", name: "Phone", Icon: Smartphone },
@@ -85,6 +98,14 @@ export function Workspace() {
   const stickers = useStickers({ doc, set, amend, stage });
   const looks = useLooks(desk);
   const close = () => setFront(null);
+  const bring = async (next: Open) => {
+    try {
+      await WINDOWS[next.window]();
+      setFront(next);
+    } catch {
+      toast.error(t("This window could not be loaded."), { description: t("Check the connection and try again.") });
+    }
+  };
   /** A sticker that is touched on the page brings up what can be done with it, where there is room next to the blocks. */
   const pick = (id: string | null) => {
     stickers.pick(id);
@@ -122,6 +143,10 @@ export function Workspace() {
   if (selected && selected !== "profile" && !doc.blocks.some((block) => block.id === selected)) setSelected(null);
 
   const put = (block: Block, at: Point | null) => {
+    if (!blockRoom(doc)) {
+      sayFull();
+      return;
+    }
     const gap = at ? stage.current?.gap(at.x, at.y) : null;
     const below = near.current ? doc.blocks.findIndex((one) => one.id === near.current) : -1;
     const before = gap ? gap.before : below >= 0 ? (doc.blocks[below + 1]?.id ?? null) : null;
@@ -138,6 +163,7 @@ export function Workspace() {
 
   const portrait = async (source: File | Asset) => {
     try {
+      const { cropping } = await WINDOWS.crop();
       setFront({ window: "crop", source: await cropping(source) });
     } catch (error) {
       toast.error(t(error instanceof ImageError ? error.message : "The picture could not be opened."));
@@ -157,11 +183,13 @@ export function Workspace() {
     if (use === "sticker") for (const one of pictures) stickers.stick((spot) => pictureSticker(one, spot), null, false, (now) => addAsset(now, one));
     else if (use === "background") set((now) => ({ ...addAsset(now, pictures[0]), theme: { ...now.theme, background: { ...now.theme.background, type: "image", imageId: pictures[0].id } } }));
     else {
-      const block = newBlock(pictures.length > 1 ? "grid" : "image");
-      if (block.type === "image") block.assetId = pictures[0].id;
-      if (block.type === "grid") block.items = pictures.slice(0, 24).map((one) => ({ id: uid("i"), assetId: one.id, alt: "", url: "" }));
-      set((now) => insertBlocks(pictures.reduce(addAsset, now), [block]));
-      select(block.id);
+      const blocks = pictureBlocks(pictures);
+      if (blockRoom(doc) < blocks.length) {
+        sayFull();
+        return;
+      }
+      set((now) => insertBlocks(pictures.reduce(addAsset, now), blocks));
+      select(blocks[0].id);
     }
   };
 
@@ -177,21 +205,21 @@ export function Workspace() {
       }
       return;
     }
-    if (how === "sent" && pictures.length) {
+    if (how === "sent" && pictures.length === 1) {
       // Sent by another app, which said what it is for.
-      const [asset] = await readPictures(pictures.slice(0, 1), "avatar");
+      const [asset] = await readPictures(pictures, "avatar");
       if (!asset) return;
       face(asset);
       toast.success(t("The picture is on your page."), { action: back });
       return;
     }
     if (pictures.length) {
-      setFront({ window: "pictures", files: pictures });
+      await bring({ window: "pictures", files: pictures });
       return;
     }
     try {
       if (LISTS.test(file.name)) {
-        setFront({ window: "links", text: await readList(file) });
+        await bring({ window: "links", text: await readList(file) });
         return;
       }
       const page = await readBackup(file);
@@ -225,6 +253,13 @@ export function Workspace() {
     early.current = null;
     queueMicrotask(() => void taking.current(files, how));
   }, [ready]);
+  useEffect(() => {
+    if (!ready) return;
+    const timer = setTimeout(() => {
+      for (const load of Object.values(WINDOWS)) load().catch(() => undefined);
+    }, 1500);
+    return () => clearTimeout(timer);
+  }, [ready]);
 
   const show = ({ where, blockId }: Pick<Issue, "where" | "blockId">) => {
     close();
@@ -252,6 +287,8 @@ export function Workspace() {
     if (side === "left") setLeft(tab as Left);
     else setRight(tab as Right);
     setOpen(side);
+    // The bar of the picked sticker would stand in front of a page that somebody now dresses in another way.
+    if (!wide && tab !== "stickers") stickers.pick(null);
   };
   const block = selected ? doc.blocks.find((one) => one.id === selected) : undefined;
   const add = () => {
@@ -264,13 +301,13 @@ export function Workspace() {
   useCommands([
     { id: "undo", title: t("Undo"), group: t("Page"), keys: "mod+z", run: undo, when: canUndo },
     { id: "redo", title: t("Redo"), group: t("Page"), keys: ["mod+shift+z", "mod+y"], run: redo, when: canRedo },
-    { id: "export", title: t("Export"), group: t("Page"), keys: "mod+s", also: "download save html zip", run: () => setFront({ window: "export", tab: "page" }), when: ready },
-    { id: "pages", title: t("Your pages"), group: t("Page"), keys: "mod+o", also: "open new backup json", run: () => setFront({ window: "pages" }), when: ready },
-    { id: "qr", title: t("QR code"), group: t("Page"), run: () => setFront({ window: "export", tab: "qr" }), when: ready },
-    { id: "card", title: t("Share card"), group: t("Page"), run: () => setFront({ window: "export", tab: "card" }), when: ready },
+    { id: "export", title: t("Export"), group: t("Page"), keys: "mod+s", also: "download save html zip", run: () => void bring({ window: "export", tab: "page" }), when: ready },
+    { id: "pages", title: t("Your pages"), group: t("Page"), keys: "mod+o", also: "open new backup json", run: () => void bring({ window: "pages" }), when: ready },
+    { id: "qr", title: t("QR code"), group: t("Page"), run: () => void bring({ window: "export", tab: "qr" }), when: ready },
+    { id: "card", title: t("Share card"), group: t("Page"), run: () => void bring({ window: "export", tab: "card" }), when: ready },
     { id: "remix", title: t("Remix"), group: t("Look"), keys: "m", also: "surprise look theme", run: looks.remix, when: ready },
     { id: "replay", title: t("Replay in preview"), group: t("Look"), run: () => stage.current?.replay() },
-    { id: "list", title: t("Links from a list"), group: t("Blocks"), keys: "l", also: "csv import paste", run: () => setFront({ window: "links", text: "" }), when: ready },
+    { id: "list", title: t("Links from a list"), group: t("Blocks"), keys: "l", also: "csv import paste", run: () => void bring({ window: "links", text: "" }), when: ready },
     { id: "add", title: t("Add a block"), group: t("Blocks"), keys: "a", run: add, when: ready },
     { id: "copy", title: t("Duplicate"), group: t("Blocks"), keys: "mod+d", run: () => block && tools.copy(block.id), when: Boolean(block) },
     { id: "up", title: t("Move up"), group: t("Blocks"), keys: "alt+up", run: () => block && tools.move(block.id, -1), when: Boolean(block) },
@@ -305,7 +342,7 @@ export function Workspace() {
     <div className="desk" data-open={open ?? undefined} data-size={size} data-tall={tall || undefined} data-ready={ready || undefined}>
       <h1 className="unseen">Page builder</h1>
       <div className="bar">
-        <button type="button" className="btn btn-small bar-pages" onClick={() => setFront({ window: "pages" })} disabled={!ready} aria-label={t("Your pages")}>
+        <button type="button" className="btn btn-small bar-pages" onClick={() => void bring({ window: "pages" })} disabled={!ready} aria-label={t("Your pages")}>
           <Files size={20} aria-hidden="true" />
           <span>Pages</span>
         </button>
@@ -339,7 +376,7 @@ export function Workspace() {
           {sizes}
           {replay}
         </Flyout>
-        <button type="button" className="btn btn-main bar-export" onClick={() => setFront({ window: "export", tab: "page" })} disabled={!ready}>
+        <button type="button" className="btn btn-main bar-export" onClick={() => void bring({ window: "export", tab: "page" })} disabled={!ready}>
           Export
         </button>
       </div>
@@ -358,7 +395,7 @@ export function Workspace() {
       <Tabs label={t("What is on the page")} className="tabs-left" panel="panel-left" tabs={LEFT} value={lit("left") ? left : null} last={left} onChange={turnTo("left")} />
       <div className="panel panel-left" id="panel-left" role="tabpanel" aria-labelledby={tabId("panel-left", left)}>
         {left === "blocks" ? (
-          <BlocksPanel desk={desk} tools={tools} selected={selected} onSelect={select} adding={adding} onAdding={setAdding} hand={hand} onList={() => setFront({ window: "links", text: "" })} onPicture={(source) => void portrait(source)} />
+          <BlocksPanel desk={desk} tools={tools} selected={selected} onSelect={select} adding={adding} onAdding={setAdding} hand={hand} onList={() => void bring({ window: "links", text: "" })} onPicture={(source) => void portrait(source)} />
         ) : (
           <PagePanel desk={desk} onShow={select} />
         )}

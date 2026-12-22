@@ -38,7 +38,7 @@ function outline(count: number, far: (at: number) => number): string {
     return `${+(50 + Math.sin(angle) * r).toFixed(1)}% ${+(50 - Math.cos(angle) * r).toFixed(1)}%`;
   }).join(",")})`;
 }
-const FLOWER = outline(72, (at) => 0.905 + 0.095 * Math.cos(at * Math.PI * 2 * 8));
+const FLOWER = outline(120, (at) => 0.905 + 0.095 * Math.cos(at * Math.PI * 2 * 8));
 const BURST = outline(28, (at) => (Math.round(at * 28) % 2 ? 0.86 : 1));
 
 /** The outline of the profile picture. */
@@ -75,6 +75,8 @@ export function pageCss(doc: PageDoc, used: ReadonlySet<string>, options: CssOpt
   const heading = getFont(theme.fonts.heading);
   const body = getFont(theme.fonts.body);
   const base = baseBackground(theme);
+  /** Two of the fonts turn "(1)", "(c)" or "->" into signs of their own. What somebody writes should stay what it is. */
+  const literal = [heading.id, body.id].some((id) => id === "rethink-sans" || id === "manrope") ? ";font-variant-ligatures:no-common-ligatures" : "";
   const dark = contrast(base, "#ffffff") > contrast(base, "#000000");
   const has = (part: string, css: string) => (used.has(part) ? css : "");
   const hover = (css: string) => (mini ? "" : `@media (hover:hover){${css}}`);
@@ -164,7 +166,7 @@ export function pageCss(doc: PageDoc, used: ReadonlySet<string>, options: CssOpt
     `*,*::before,*::after{box-sizing:border-box}`,
     mini ? "" : `html{-webkit-text-size-adjust:100%;text-size-adjust:100%;background:var(--bg)}`,
     // Stickers may stick out at the sides without making the page wider.
-    `${page}{margin:0;${mini ? "position:relative;z-index:0;min-height:100%" : "min-height:100vh;min-height:100dvh"};${mini ? "overflow:hidden" : "overflow-x:hidden"};color:var(--text);font-family:var(--font-b);font-size:${fontSize}px;line-height:1.5;-webkit-font-smoothing:antialiased;overflow-wrap:break-word}`,
+    `${page}{margin:0;${mini ? "position:relative;z-index:0;min-height:100%" : "min-height:100vh;min-height:100dvh"};${mini ? "overflow:hidden" : "overflow-x:hidden"};color:var(--text);font-family:var(--font-b);font-size:${fontSize}px${literal};line-height:1.5;-webkit-font-smoothing:antialiased;overflow-wrap:break-word}`,
     `.bg{position:${mini ? "absolute" : "fixed"};inset:0;z-index:-1;overflow:hidden}`,
     layer,
     `.page{position:relative;z-index:0;container-type:inline-size;width:100%;max-width:calc(var(--width) + var(--pad)*2);margin:0 auto;padding:calc(var(--pad) + 28px) var(--pad) calc(var(--pad) + 20px)}`,

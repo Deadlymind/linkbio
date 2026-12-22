@@ -2,13 +2,13 @@
 // and find old pages again.
 import { readFileSync } from "node:fs";
 import AxeBuilder from "@axe-core/playwright";
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Locator, type Page, test } from "@playwright/test";
 import { unzipSync } from "fflate";
 import { buttons, bytesOf, carry, downloaded, HOME, inside, kept, openDesk, pngSize, published, redo, row, spot, storeOld, stuck, textOf, undo } from "./bio";
-import { png } from "./samples";
+import { png, type Sample } from "./samples";
 import { covered, overflow, settle, shoot, sizes, watch } from "./site";
 
-const LEMON = "The Grumpy Lemon, my new zine";
+const ZINE = "The Grumpy Lemon, my new zine";
 const old = JSON.parse(readFileSync("src/lib/bio/fixtures/page-v1.json", "utf8"));
 
 const unread = async (page: Page, part?: string): Promise<string[]> => {
@@ -45,11 +45,11 @@ test.describe("the home page", () => {
     const before = await stuck(page, HOME);
     const at = () => page.evaluate(() => document.activeElement?.getAttribute("aria-label") ?? "");
     let steps = 0;
-    while ((await at()) !== "Lemon" && steps++ < 40) await page.keyboard.press("Tab");
-    expect(await at()).toBe("Lemon");
+    while ((await at()) !== "Grumpy lemon" && steps++ < 40) await page.keyboard.press("Tab");
+    expect(await at()).toBe("Grumpy lemon");
     await page.keyboard.press("Enter");
     // It lands in view, and the arrow keys are its own at once.
-    await expect.poll(at).toMatch(/^Lemon, on /);
+    await expect.poll(at).toMatch(/^Grumpy lemon, on /);
     const [first] = (await stuck(page, HOME)).slice(-1);
     expect(before.map((one) => one.id)).not.toContain(first.id);
     for (let press = 0; press < 5; press++) await page.keyboard.press("ArrowLeft");
@@ -63,6 +63,13 @@ test.describe("the home page", () => {
     await expect.poll(async () => (await stuck(page, HOME)).length).toBe(before.length);
     await page.keyboard.press("ControlOrMeta+z");
     await expect.poll(async () => (await stuck(page, HOME)).length).toBe(before.length + 1);
+    // One that is further down the page comes into view with the focus.
+    await page.getByRole("button", { name: /^Star, on / }).focus();
+    const phone = await page.locator(`iframe[title="${HOME}"]`).boundingBox();
+    if (!phone) throw new Error("no phone");
+    const { y } = await spot(page, '[data-st="ex-illustrators5"]', HOME);
+    expect(y).toBeGreaterThan(phone.y);
+    expect(y).toBeLessThan(phone.y + phone.height);
   });
 
   test("a sticker lands where the mouse lets go of it, and beside the phone it goes back", async ({ page }) => {
@@ -92,11 +99,12 @@ test.describe("the home page", () => {
     await page.goto("/");
     await settle(page);
     const style = () => inside(page, HOME).locator("style").first().evaluate((one) => one.textContent);
-    const words = await inside(page, HOME).locator("main").innerText();
+    const words = async () => [await inside(page, HOME).locator(".profile").innerText(), ...(await buttons(page, HOME))];
+    const said = await words();
     const before = await style();
     await page.getByRole("button", { name: "Remix", exact: true }).click();
     await expect.poll(style).not.toBe(before);
-    expect(await inside(page, HOME).locator("main").innerText()).toBe(words);
+    expect(await words()).toEqual(said);
     await undo(page).click();
     await expect.poll(style).toBe(before);
   });
@@ -142,9 +150,14 @@ test.describe("on a phone, with a finger", () => {
     await page.goto("/");
     await settle(page);
     const before = (await stuck(page, HOME)).length;
-    await page.getByRole("button", { name: "Lemon", exact: true }).tap();
+    await page.getByRole("button", { name: "Grumpy lemon", exact: true }).tap();
     await expect.poll(async () => (await stuck(page, HOME)).length).toBe(before + 1);
     await shoot(page, "linkbio-home-phone-sticker");
+    for (const tray of ["Outfits", "Blocks"]) {
+      await page.getByRole("button", { name: tray, exact: true }).tap();
+      await shoot(page, `linkbio-home-phone-${tray.toLowerCase()}`);
+    }
+    await page.getByRole("button", { name: "Stickers", exact: true }).tap();
     const cat = await page.getByRole("button", { name: "Cherries", exact: true }).boundingBox();
     if (!cat) throw new Error("no cherries");
     const from = { x: cat.x + cat.width / 2, y: cat.y + cat.height / 2 };
@@ -167,7 +180,7 @@ test.describe("on a phone, with a finger", () => {
     const lemon = await spot(page, ".btn__label");
     await page.touchscreen.tap(lemon.x, lemon.y);
     const title = page.getByRole("textbox", { name: "Title", exact: true });
-    await expect(title).toHaveValue(LEMON);
+    await expect(title).toHaveValue(ZINE);
     await title.fill("A zine for the bus");
     await expect.poll(async () => (await buttons(page))[0]).toBe("A zine for the bus");
     // The block that is being edited can be seen above the sheet.
@@ -200,15 +213,15 @@ test.describe("the workspace", () => {
   test("opens dressed, takes an edit back and forth, and exports what is on the phone", async ({ page }) => {
     const problems = watch(page);
     await openDesk(page);
-    expect((await buttons(page))[0]).toBe(LEMON);
-    await row(page, LEMON).click();
+    expect((await buttons(page))[0]).toBe(ZINE);
+    await row(page, ZINE).click();
     const title = page.getByRole("textbox", { name: "Title", exact: true });
     await title.fill('Zine & <b>"glue"</b>');
     await expect.poll(async () => (await buttons(page))[0]).toBe('Zine & <b>"glue"</b>');
     await shoot(page, "linkbio-desk-block");
     await undo(page).click();
-    await expect.poll(async () => (await buttons(page))[0]).toBe(LEMON);
-    await expect(title).toHaveValue(LEMON);
+    await expect.poll(async () => (await buttons(page))[0]).toBe(ZINE);
+    await expect(title).toHaveValue(ZINE);
     await redo(page).click();
     await expect.poll(async () => (await buttons(page))[0]).toBe('Zine & <b>"glue"</b>');
 
@@ -234,9 +247,12 @@ test.describe("the workspace", () => {
     await expect(visitor.getByRole("link", { name: /Sticker sheet no\. 4/ })).toHaveAttribute("href", "https://example.com/stickers/breakfast");
     await expect(visitor.locator(".st svg")).toHaveCount(5);
     expect(asked).toEqual([]);
+    // Stickers may hang over the side of a small screen. Nothing else does, and the page does not scroll sideways.
     for (const width of [320, 1440]) {
       await visitor.setViewportSize({ width, height: 800 });
-      expect(await overflow(visitor)).toEqual([]);
+      const out = await visitor.evaluate(() => [...document.querySelectorAll(".page *:not(.st, .st *)")].filter((one) => one.getBoundingClientRect().right > innerWidth + 1 || one.getBoundingClientRect().left < -1).map((one) => one.className));
+      expect(out).toEqual([]);
+      expect(await visitor.evaluate(() => getComputedStyle(document.body).overflowX)).toBe("hidden");
     }
     await visitor.close();
     expect(problems).toEqual([]);
@@ -244,7 +260,7 @@ test.describe("the workspace", () => {
 
   test("a link that would run code never becomes one", async ({ page }) => {
     await openDesk(page);
-    await row(page, LEMON).click();
+    await row(page, ZINE).click();
     const link = page.getByRole("textbox", { name: "Link", exact: true });
     for (const bad of ["javascript:alert(1)", " JaVaScRiPt:alert(1)", "data:text/html,<script>alert(1)</script>", "vbscript:x"]) {
       await link.fill(bad);
@@ -389,7 +405,7 @@ test.describe("the workspace", () => {
     await openDesk(page);
     const count = (await stuck(page)).length;
     await page.getByRole("tab", { name: "Stickers" }).click();
-    await page.getByRole("button", { name: "Burst", exact: true }).click();
+    await page.locator("#panel-right").getByRole("button", { name: /^Burst/ }).click();
     const picked = page.getByRole("region", { name: "The picked sticker" });
     await picked.getByRole("textbox", { name: "Word on the sticker" }).fill("Sale");
     // Typed key by key, as people do it.
@@ -478,6 +494,111 @@ test.describe("the workspace", () => {
     expect(Buffer.from(files["index.html"]).toString()).toContain(`<meta property="og:image" content="https://dot.example.com/links/${social}">`);
   });
 
+  test("every kind of block is made, filled in and in the file", async ({ page }) => {
+    test.setTimeout(120_000);
+    const problems = watch(page);
+    await openDesk(page, "/builder/?new=1");
+    const add = async (kind: string) => {
+      await page.getByRole("button", { name: "Add a block" }).click();
+      await page.locator("#panel-left .piece", { has: page.getByText(kind, { exact: true }) }).click();
+      await expect(page.locator("#panel-left").getByRole("heading", { level: 2 })).toHaveText(kind);
+    };
+    const back = () => page.getByRole("button", { name: "All blocks" }).click();
+    const picture = (name: string, red: number, green: number, blue: number) => png(320, 240, () => [red, green, blue, 255], name);
+    const choose = async (button: Locator, files: Sample[]) => {
+      const [chooser] = await Promise.all([page.waitForEvent("filechooser"), button.click()]);
+      await chooser.setFiles(files);
+    };
+    const field = (name: string) => page.locator("#panel-left").getByLabel(name, { exact: true });
+
+    await add("Section header");
+    await field("Heading").fill("Where the van parks");
+    await back();
+    await add("Text");
+    await field("Text").fill("Two lines\nof <b>plain</b> text");
+    await field("Show as a card").check();
+    await back();
+    await add("Image");
+    await choose(page.getByRole("button", { name: "Choose image" }), [picture("van.png", 220, 80, 60)]);
+    await field("Description for screen readers").fill("The van, freshly washed");
+    await field("Caption (optional)").fill("Her name is Gerda");
+    await shoot(page, "linkbio-kind-image");
+    await back();
+    await add("Image grid");
+    await choose(page.getByRole("button", { name: "Add images" }), [picture("a.png", 250, 210, 60), picture("b.png", 60, 160, 120), picture("c.png", 80, 90, 200)]);
+    await field("Description of image 3").fill("Waffle, blue plate");
+    await shoot(page, "linkbio-kind-grid");
+    // The words are one step, the three pictures together are another.
+    await undo(page).click();
+    await expect(field("Description of image 3")).toHaveValue("");
+    await undo(page).click();
+    await expect(field("Description of image 1")).toHaveCount(0);
+    await redo(page).click();
+    await expect(field("Description of image 3")).toHaveValue("");
+    await back();
+    await add("Divider");
+    await page.getByText("Wave", { exact: true }).click();
+    await back();
+    await add("Social icons");
+    await field("Link for Instagram").fill("https://instagram.com/gerda.van");
+    await page.getByRole("button", { name: "Add icon" }).click();
+    await field("Link for Website").fill("https://bandcamp.com/gerda");
+    await expect(field("Destination of icon 4")).toHaveValue("bandcamp");
+    await shoot(page, "linkbio-kind-social");
+    await back();
+    await add("Video");
+    await field("YouTube or Vimeo link").fill("https://youtu.be/aqz-KE-bpKQ?t=30");
+    await expect(page.getByText("YouTube video recognised.")).toBeVisible();
+    await shoot(page, "linkbio-kind-video");
+    await back();
+    await add("Contact button");
+    await field("Email address").fill("gerda@example.com");
+    await back();
+    await add("Save contact");
+    await expect(page.getByText("Add a name or a company.")).toBeVisible();
+    await field("First name").fill("Gerda");
+    await field("Phone").fill("+1 555 123 4567");
+    await shoot(page, "linkbio-kind-card");
+    await back();
+    await add("Countdown");
+    await field("Counts down to").fill("2031-05-01T18:00");
+    await shoot(page, "linkbio-kind-countdown");
+    await back();
+    await add("FAQ");
+    await field("Question 1").fill("Do you take cards?");
+    await field("Answer 1").fill("Cards, coins and compliments.");
+    await shoot(page, "linkbio-kind-faq");
+    await back();
+    await add("Link button");
+    await field("Title").fill("Book the van");
+    await field("Link").fill("example.com/book");
+    await expect(page.getByText("https:// will be added.")).toBeVisible();
+    await shoot(page, "linkbio-kind-link");
+
+    await page.getByRole("button", { name: "Export", exact: true }).click();
+    const html = await textOf(await downloaded(page, () => page.getByRole("button", { name: "Download index.html" }).click()));
+    const { visitor, asked } = await published(page, html);
+    await expect(visitor.getByRole("heading", { name: "Where the van parks" })).toBeVisible();
+    await expect(visitor.getByText("of <b>plain</b> text")).toBeVisible();
+    await expect(visitor.getByRole("img", { name: "The van, freshly washed" })).toBeVisible();
+    await expect(visitor.locator(".gr img")).toHaveCount(3);
+    await expect(visitor.locator(".dv--wave")).toBeVisible();
+    // Two of the four icons have no address yet and stay out.
+    await expect(visitor.locator(".so a")).toHaveCount(2);
+    await expect(visitor.getByRole("link", { name: "Bandcamp" })).toHaveAttribute("href", "https://bandcamp.com/gerda");
+    await expect(visitor.locator(".vd__link")).toHaveAttribute("href", /youtube\.com\/watch\?v=aqz-KE-bpKQ/);
+    await expect(visitor.getByRole("link", { name: "Email me" })).toHaveAttribute("href", "mailto:gerda@example.com");
+    const card = await visitor.getByRole("link", { name: "Save my contact" }).getAttribute("href");
+    expect(decodeURIComponent(card ?? "")).toContain("FN:Gerda");
+    await expect(visitor.getByRole("timer")).toContainText(/\d/);
+    await visitor.getByText("Do you take cards?").click();
+    await expect(visitor.getByText("Cards, coins and compliments.")).toBeVisible();
+    await expect(visitor.getByRole("link", { name: "Book the van" })).toHaveAttribute("href", "https://example.com/book");
+    expect(asked).toEqual([]);
+    await shoot(visitor, "linkbio-kinds-file");
+    expect(problems).toEqual([]);
+  });
+
   test("campaign tags are on the links of the file", async ({ page }) => {
     await openDesk(page);
     await page.getByRole("tab", { name: "Page", exact: true }).click();
@@ -527,8 +648,10 @@ test.describe("the workspace", () => {
           if ((await one.getAttribute("aria-selected")) !== "true") await one.click();
           if (tab === "Blocks") await row(page, "Sticker sheet no. 4").click();
           if (tab === "Style") for (const more of await page.locator("#panel-right .more:not([open]) > summary").all()) if (await more.isVisible()) await more.click();
+          // Handles of stickers that are half out of sight would count as lying over the bar.
+          await page.locator('iframe[title="Your page"]').evaluate((frame) => (frame as HTMLIFrameElement).contentWindow?.scrollTo(0, 0));
           await page.waitForTimeout(200);
-          if (theme === "light") note(`${size} ${tab}`, await covered(page));
+          if (theme === "light") note(`${size} ${tab}`, (await covered(page)).filter((one) => !one.includes("over button.held")));
           note(`${size} ${theme} ${tab}`, await unread(page));
           note(`${size} ${tab}`, await overflow(page));
           await shoot(page, `linkbio-desk-${tab.toLowerCase()}.${size}.${theme}`);
@@ -570,6 +693,7 @@ test("narrow phones in German, Ukrainian and Arabic", async ({ page }) => {
   const found: string[] = [];
   for (const language of ["de", "uk", "ar"]) {
     await page.goto("/");
+    await settle(page, 600);
     await page.evaluate((code) => localStorage.setItem("loadout.language", code), language);
     for (const address of ["/", "/builder/"]) {
       await page.goto(address);

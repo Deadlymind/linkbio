@@ -1,6 +1,6 @@
 "use client";
 import { type ReactNode, useEffect, useState } from "react";
-import { plural, t } from "@/i18n";
+import { locale, plural, t } from "@/i18n";
 import { readableSize } from "@/kit";
 import { exportSingle } from "@/lib/bio/export";
 import { composition, type PartName, requests, shares } from "@/lib/bio/measure";
@@ -68,7 +68,7 @@ export function CareLabel({ made, failed, className = "" }: { made: Made | null;
         {(made?.parts ?? []).map(({ part, percent }) => (
           <li key={part}>
             <i style={{ background: PART_COLOURS[part] }} aria-hidden="true" />
-            <b>{t("{count} %", { count: percent })}</b> {t(PART_NAMES[part])}
+            <b>{new Intl.NumberFormat(locale(), { style: "percent" }).format(percent / 100)}</b> {t(PART_NAMES[part])}
           </li>
         ))}
       </ul>

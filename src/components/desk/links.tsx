@@ -4,18 +4,14 @@ import { useDeferredValue, useMemo, useRef, useState } from "react";
 import { Found } from "@/components/page/found";
 import { plural, t } from "@/i18n";
 import { toast } from "@/kit";
-import { type FoundHeading, type FoundLink, isHeading, readLinks } from "@/lib/bio/links";
+import { blockRoom } from "@/lib/bio/edit";
+import { type FoundHeading, type FoundLink, isHeading, linkBlocks, readLinks } from "@/lib/bio/links";
 import type { PageDoc } from "@/lib/bio/types";
 import { Switch } from "./fields";
+import { readList } from "./files";
 import { Window } from "./window";
 
 export type LinksReady = (entries: (FoundLink | FoundHeading)[], options: { row: boolean; icons: boolean }) => void;
-const MOST = 2 * 1024 * 1024;
-
-export async function readList(file: File): Promise<string> {
-  if (file.size > MOST) throw new Error("This file is too large to be a list of links.");
-  return file.text();
-}
 
 /** Links from a note, a table or the bookmarks of a browser. What comes of them is shown before anything happens. */
 export function LinksWindow({ doc, text, onText, onAdd, onClose }: { doc: PageDoc; text: string; onText: (text: string) => void; onAdd: LinksReady; onClose: () => void }) {
@@ -28,6 +24,8 @@ export function LinksWindow({ doc, text, onText, onAdd, onClose }: { doc: PageDo
   const chosen = list.entries.filter((one) => isHeading(one) || !left || !one.double);
   const links = chosen.filter((one) => !isHeading(one)).length;
   const doubles = list.entries.some((one) => !isHeading(one) && one.double);
+  const room = blockRoom(doc);
+  const fits = !links || linkBlocks(chosen, { row, icons }).length <= room;
   const open = async (picked: File) => {
     try {
       const more = await readList(picked);
@@ -75,8 +73,8 @@ export function LinksWindow({ doc, text, onText, onAdd, onClose }: { doc: PageDo
           <Switch label="An icon on every button" checked={icons} onChange={setIcons} />
           {doubles ? <Switch label="Leave out what is there twice" checked={left} onChange={setLeft} /> : null}
         </div>
-        <button type="button" className="btn btn-main" disabled={!links} onClick={() => onAdd(chosen, { row, icons })}>
-          {links ? plural(links, "Put {count} link on the page", "Put {count} links on the page") : t("Paste a link to begin")}
+        <button type="button" className="btn btn-main" disabled={!links || !fits} onClick={() => onAdd(chosen, { row, icons })}>
+          {!links ? t("Paste a link to begin") : fits ? plural(links, "Put {count} link on the page", "Put {count} links on the page") : plural(room, "The page has room for {count} more block", "The page has room for {count} more blocks")}
         </button>
       </div>
     </Window>

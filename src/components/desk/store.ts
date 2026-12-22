@@ -121,13 +121,6 @@ export function useDesk(): Desk {
             amend((now) => ({ ...now, id: page.id, name: page.name }));
             toast(t("Another window changed this page at the same time."), { description: t("Nothing is lost. What you see here goes on as “{name}”.", { name: page.name }), duration: 15_000 });
           }
-          // From now on a visit begins with this page, not with a new copy of the example.
-          const address = new URL(location.href);
-          if (address.searchParams.has("example") || address.searchParams.has("new")) {
-            address.searchParams.delete("example");
-            address.searchParams.delete("new");
-            history.replaceState(history.state, "", address);
-          }
         } catch {
           if (session.current === mine) setRefused(true);
         }
@@ -167,6 +160,16 @@ export function useDesk(): Desk {
 
   // The texts that came with an example follow the language of the app until somebody changes them.
   useEffect(() => amend(refreshStarter), [lang, amend, opened]);
+
+  // With the first change it is a page of its own. A reload has to find that one, not a new copy of the example.
+  useEffect(() => {
+    if (!dirty) return;
+    const address = new URL(location.href);
+    if (!address.searchParams.has("example") && !address.searchParams.has("new")) return;
+    address.searchParams.delete("example");
+    address.searchParams.delete("new");
+    history.replaceState(history.state, "", address);
+  }, [dirty]);
 
   // A change is stored after a short pause, and while somebody keeps typing at least every second and a half.
   useEffect(() => {

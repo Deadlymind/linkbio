@@ -76,7 +76,9 @@ export function LinkField({ label, value, onChange, web = false, hint, placehold
   const [writing, setWriting] = useState(false);
   const checked = value.trim() ? checkUrl(value, { webOnly: web }) : null;
   const better = checked && !checked.ok ? suggestUrl(value) : null;
-  const wrong = checked && !checked.ok && !(writing && value.trim().length < 12 && !better) ? checked.message : "";
+  // Half an address is no mistake yet. A kind of address that is not allowed is one from the colon on.
+  const early = writing && value.trim().length < 12 && !better && checked && !checked.ok && checked.reason !== "scheme";
+  const wrong = checked && !checked.ok && !early ? checked.message : "";
   const note = wrong || (checked?.ok && checked.note ? t(checked.note) : "") || hint;
   return (
     <div className="field">

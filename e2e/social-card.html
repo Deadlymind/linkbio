@@ -1,0 +1,110 @@
+<style>
+  .sc {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    background: #ffc4dc;
+    color: #3a0f2b;
+  }
+  .sc-name {
+    position: absolute;
+    inset-block-start: 46px;
+    inset-inline-start: 58px;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    font-family: var(--type);
+    font-size: 36px;
+    font-weight: 750;
+    line-height: 1;
+  }
+  .sc-name img {
+    width: 60px;
+    height: 60px;
+  }
+  .sc-text {
+    position: absolute;
+    bottom: 48px;
+    inset-inline-start: 58px;
+    display: grid;
+    align-content: end;
+    width: 660px;
+    height: 440px;
+    font-family: var(--fat);
+    font-size: 84px;
+    font-synthesis: none;
+    line-height: 1.02;
+    text-wrap: balance;
+  }
+  .sc-text:is(:lang(en), :lang(nl), :lang(zh)) {
+    font-size: 100px;
+  }
+  .sc-text:is(:lang(tr), :lang(ru), :lang(uk)) {
+    font-size: 72px;
+  }
+  .sc-text:is(:lang(ru), :lang(uk), :lang(vi), :lang(el)) {
+    font-family: var(--type);
+    font-weight: 800;
+    letter-spacing: -0.03em;
+  }
+  .sc-text:is(:lang(ar), :lang(ur), :lang(hi), :lang(bn)) {
+    font-weight: 700;
+    line-height: 1.4;
+  }
+  .sc-text:is(:lang(ja), :lang(ko)) {
+    font-size: 76px;
+    font-weight: 800;
+    line-height: 1.18;
+  }
+  .sc-phone {
+    position: absolute;
+    top: 44px;
+    inset-inline-end: 66px;
+    width: 390px;
+    height: 780px;
+    padding: 12px;
+    border-radius: 60px;
+    background: #3a0f2b;
+    transform: rotate(7deg);
+  }
+  [dir="rtl"] .sc-phone {
+    transform: rotate(-7deg);
+  }
+  .sc-page {
+    width: 100%;
+    height: 100%;
+    border: 0;
+    border-radius: 48px;
+    background: #fff;
+  }
+  .sc-sticker {
+    position: absolute;
+    filter: drop-shadow(0 2px 2px rgb(58 15 43 / 0.35));
+  }
+  .sc-heart {
+    top: 366px;
+    inset-inline-end: 398px;
+    width: 128px;
+    transform: rotate(-14deg);
+  }
+  .sc-star {
+    top: 40px;
+    inset-inline-end: 404px;
+    width: 116px;
+    transform: rotate(12deg);
+  }
+  .sc-strawberry {
+    top: 470px;
+    inset-inline-end: 12px;
+    width: 150px;
+    transform: rotate(16deg);
+  }
+</style>
+<div class="sc">
+  <div class="sc-phone"><iframe class="sc-page" title="" srcdoc="&lt;p&gt;&lt;/p&gt;" onload="const card = this; const home = document.querySelector('.phone iframe:not(.sc-page)'); const show = () => { if (home?.contentDocument &amp;&amp; card.contentDocument) card.contentDocument.documentElement.innerHTML = home.contentDocument.documentElement.innerHTML; }; [0, 100, 200, 280].forEach((later) => setTimeout(show, later));"></iframe></div>
+  <div class="sc-sticker sc-heart"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><g stroke-linecap="round" stroke-linejoin="round"><g fill="#fff" stroke="#fff"><path d="M50 88C24 71 9 55 10 37c1-17 21-26 35-12 2 2 4 4 5 7 1-3 3-5 5-7 14-14 34-5 35 12 1 18-14 34-40 51z" stroke-width="8"/></g><path d="M50 88C24 71 9 55 10 37c1-17 21-26 35-12 2 2 4 4 5 7 1-3 3-5 5-7 14-14 34-5 35 12 1 18-14 34-40 51z" fill="#c2105f"/><path d="M21 38c1-7 6-11 12-11" fill="none" stroke="#ffffff" stroke-width="5"/></g></svg></div>
+  <div class="sc-sticker sc-star"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><g stroke-linecap="round" stroke-linejoin="round"><g fill="#fff" stroke="#fff"><path d="M50 16L61.2 37.6L85.2 41.6L68.1 58.9L71.7 82.9L50 72L28.3 82.9L31.9 58.9L14.8 41.6L38.8 37.6z" stroke-width="19"/></g><path d="M50 16L61.2 37.6L85.2 41.6L68.1 58.9L71.7 82.9L50 72L28.3 82.9L31.9 58.9L14.8 41.6L38.8 37.6z" fill="#cdef45" stroke="#cdef45" stroke-width="11"/><path d="M40.4 50a2.6 3.25 0 1 0 5.2 0a2.6 3.25 0 1 0 -5.2 0zM54.4 50a2.6 3.25 0 1 0 5.2 0a2.6 3.25 0 1 0 -5.2 0z" fill="#3a0f2b"/><path d="M44.5 57q5.5 6.324999999999999 11 0" fill="none" stroke="#3a0f2b" stroke-width="2.8"/></g></svg></div>
+  <div class="sc-sticker sc-strawberry"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><g stroke-linecap="round" stroke-linejoin="round"><g fill="#fff" stroke="#fff"><path d="M50 91C31 85 15 60 18 43c2-13 15-17 26-12h12c11-5 24-1 26 12 3 17-13 42-32 48z" stroke-width="8"/><path d="M50 40L33 33l9-5-6-12 12 5 5-12 5 13 12-3-6 11 9 5-15 5z" stroke-width="11"/></g><path d="M50 91C31 85 15 60 18 43c2-13 15-17 26-12h12c11-5 24-1 26 12 3 17-13 42-32 48z" fill="#f2364e"/><path d="M50 40L33 33l9-5-6-12 12 5 5-12 5 13 12-3-6 11 9 5-15 5z" fill="#3f9d5b" stroke="#3f9d5b" stroke-width="3"/><path d="M31 50v3M43 58v3M57 58v3M69 50v3M37 70v3M50 72v3M63 70v3M50 48v3M50 82v2" fill="none" stroke="#ffd9a8" stroke-width="3.2"/></g></svg></div>
+  <div class="sc-name"><img src="/icon.svg" alt="" /><span>{{name}}</span></div>
+  <div class="sc-text" data-fit>{{text}}</div>
+</div>

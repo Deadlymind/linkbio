@@ -60,6 +60,8 @@ export function Stage({ ref, doc, addresses, title, selected = null, onSelect, p
   const frame = useRef<HTMLIFrameElement>(null);
   const layer = useRef<HTMLDivElement>(null);
   const grab = useRef<Grab | null>(null);
+  /** Places given to stickers that are not drawn yet. */
+  const given = useRef<{ x: number; y: number }[]>([]);
   const [first] = useState(() => frameHtml(renderPreview(doc)));
   const [opened, setOpened] = useState(0);
   const [mark, setMark] = useState<{ line: Box | null; over: boolean }>({ line: null, over: false });
@@ -119,6 +121,7 @@ export function Stage({ ref, doc, addresses, title, selected = null, onSelect, p
   useLayoutEffect(() => {
     const document = inside();
     if (!document || !opened) return;
+    given.current = [];
     paint(document, page);
     for (const part of document.querySelectorAll(".blk--sel")) if (part.getAttribute("data-id") !== selected) part.classList.remove("blk--sel");
     if (selected) partOf(document, selected)?.classList.add("blk--sel");
@@ -228,8 +231,20 @@ export function Stage({ ref, doc, addresses, title, selected = null, onSelect, p
       },
       middle: (nth) => {
         const view = seen();
-        // One after the other down both sides, where they cover little.
-        return view && spotAt(view.document, nth % 2 ? 46 : view.width - 46, view.top + view.height * (0.3 + ((nth * 0.17) % 0.5)));
+        if (!view) return null;
+        // Down both sides, where a sticker covers little, and not on top of one that is there.
+        const there = [...given.current, ...[...view.document.querySelectorAll("[data-st]")].map(boxOf).map((box) => ({ x: box.left + box.width / 2, y: box.top + box.height / 2 }))];
+        const sides = nth % 2 ? [46, view.width - 46] : [view.width - 46, 46];
+        let best = { x: sides[0], y: view.top + view.height / 2, room: -1 };
+        for (const down of [0.42, 0.57, 0.27, 0.72, 0.14, 0.86]) {
+          for (const x of sides) {
+            const y = view.top + view.height * down;
+            const room = Math.min(104, ...there.map((one) => Math.hypot(one.x - x, one.y - y)));
+            if (room > best.room) best = { x, y, room };
+          }
+        }
+        given.current.push(best);
+        return spotAt(view.document, best.x, best.y);
       },
       between: () => {
         const view = seen();
@@ -360,6 +375,15 @@ export function Stage({ ref, doc, addresses, title, selected = null, onSelect, p
     }
   };
 
+  /** Somebody who walks through the stickers with the keyboard wants to see where they are. */
+  const seek = (id: string) => {
+    const document = inside();
+    const box = document && stickerOf(document, id)?.getBoundingClientRect();
+    const view = document?.defaultView;
+    if (!box || !view || (box.top >= 8 && box.bottom <= view.innerHeight - 8)) return;
+    view.scrollBy({ top: box.top - (view.innerHeight - box.height) / 2, behavior: "instant" });
+  };
+
   const partName = (id: string) => {
     const block = doc.blocks.find((one) => one.id === id);
     return block ? blockSummary(block) : t("the profile");
@@ -389,7 +413,10 @@ export function Stage({ ref, doc, addresses, title, selected = null, onSelect, p
                   onPointerUp={drop}
                   onPointerCancel={drop}
                   onKeyDown={(event) => press(event, one)}
-                  onFocus={() => onPick?.(one.id)}
+                  onFocus={(event) => {
+                    onPick?.(one.id);
+                    if (event.currentTarget.matches(":focus-visible")) seek(one.id);
+                  }}
                   onWheel={(event) => inside()?.defaultView?.scrollBy(0, event.deltaY)}
                 >
                   {picked === one.id ? <span className="held-corner" /> : null}

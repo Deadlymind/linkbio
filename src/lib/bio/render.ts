@@ -8,7 +8,7 @@ import { baseBackground } from "./look";
 import { pageText } from "./page-copy";
 import { buildScript } from "./runtime";
 import { getArt, stickerSvg } from "./stickers";
-import type { Asset, Block, ContactKind, LinkBlock, PageDoc, VCardBlock } from "./types";
+import type { Asset, Block, ContactKind, LinkBlock, PageDoc, Sticker, VCardBlock } from "./types";
 import { contactHref, parseVideo, prettyUrl, safeUrl } from "./url";
 import { vcardFileName } from "./vcard";
 
@@ -272,6 +272,22 @@ function emptyNote(b: Block): string {
   }
 }
 
+/** Room for a sticker beside its part on the narrowest phones: half of what is left there of the screen. */
+const BESIDE = 14;
+
+/**
+ * How far from the left side of its part the middle of a sticker is. Beside a column in the middle of
+ * a wide window there is much room, on a phone hardly any: it then stays at the edge of the screen.
+ */
+export function across({ h, x }: Pick<Sticker, "h" | "x">, screen: string): string {
+  const left = `calc(${h * 100}% + ${x}px)`;
+  // On a phone a part is about 300 pixels wide.
+  const at = h * 300 + x;
+  if (at < -BESIDE) return `max(${left},calc(50% - ${screen}/2 + 12px))`;
+  if (at > 300 + BESIDE) return `min(${left},calc(50% + ${screen}/2 - 12px))`;
+  return left;
+}
+
 /** The stickers that belong to one part of the page. They stand inside it and move along with it. */
 function stickersOn(ctx: Ctx, on: string): string {
   const { doc, opts } = ctx;
@@ -282,7 +298,7 @@ function stickersOn(ctx: Ctx, on: string): string {
       const inner = art ? stickerSvg(art, { colour: one.colour, second: one.second, text: one.text, bare: one.bare }) : img(ctx, one.assetId, "").replace(' loading="lazy"', "");
       if (!inner) return "";
       const cls = ["st", one.behind && "st--back", art?.group === "shapes" && "st--flat", !art && !one.bare && "st--cut"].filter(Boolean).join(" ");
-      const place = [`left:calc(${one.h * 100}% + ${one.x}px)`, `top:calc(${one.v * 100}% + ${one.y}px)`, `--s:${one.size}px`, one.turn ? `--r:${one.turn}deg` : "", one.flip ? "--f:-1" : ""].filter(Boolean).join(";");
+      const place = [`left:${across(one, opts.mode === "mini" ? "390px" : "100vw")}`, `top:calc(${one.v * 100}% + ${one.y}px)`, `--s:${one.size}px`, one.turn ? `--r:${one.turn}deg` : "", one.flip ? "--f:-1" : ""].filter(Boolean).join(";");
       // A word on a sticker is information, everything else is decoration.
       const word = art?.word ? one.text.trim() || art.word.text : "";
       const meaning = word ? `role="img" aria-label="${esc(word)}"` : 'aria-hidden="true"';

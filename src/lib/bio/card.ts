@@ -61,7 +61,12 @@ function outline(ctx: CanvasRenderingContext2D, shape: AvatarShape, x: number, y
       ctx.lineTo(x + r + Math.sin(angle) * far, y + r - Math.cos(angle) * far);
     }
     ctx.closePath();
-  } else ctx.roundRect(x, y, size, size, { rounded: size * 0.26, square: size * 0.03, blob: [size * 0.42, size * 0.58, size * 0.55, size * 0.45], arch: [r, r, size * 0.1, size * 0.1] }[shape]);
+  } else ctx.roundRect(x, y, size, size, { rounded: size * 0.26, square: size * 0.03, blob: [
+      { x: size * 0.42, y: size * 0.48 },
+      { x: size * 0.58, y: size * 0.42 },
+      { x: size * 0.55, y: size * 0.58 },
+      { x: size * 0.45, y: size * 0.52 },
+    ], arch: [r, r, size * 0.12, size * 0.12] }[shape]);
 }
 
 async function backgroundPicture(doc: PageDoc): Promise<string> {
@@ -139,7 +144,7 @@ export async function shareCard(doc: PageDoc): Promise<HTMLCanvasElement> {
     const art = one.art ? getArt(one.art) : undefined;
     const asset = one.assetId ? assets[one.assetId] : null;
     if (!art && !asset) return;
-    const picture = await loadImage(asset ? asset.dataUrl : asAddress(stickerSvg(art!, { colour: one.colour, second: one.second, text: " ", bare: one.bare, attrs: 'width="400" height="400"' })));
+    const picture = await loadImage(asset ? asset.dataUrl : asAddress(stickerSvg(art!, { colour: one.colour, second: one.second, wordless: true, bare: one.bare, attrs: 'width="400" height="400"' })));
     const fit = size / Math.max(picture.naturalWidth, picture.naturalHeight);
     ctx.save();
     ctx.translate(flip(x, 0), y);

@@ -16,7 +16,7 @@ import { prettyUrl, safeUrl } from "@/lib/bio/url";
 import { useOnce } from "@/lib/hooks";
 import { useLocale } from "@/use-locale";
 import { Choice, ColourField, LinkField } from "./fields";
-import { saveBackup } from "./pages";
+import { saveBackup } from "./files";
 import type { Desk } from "./store";
 import { Tabs, tabId } from "./tabs";
 import { Window } from "./window";

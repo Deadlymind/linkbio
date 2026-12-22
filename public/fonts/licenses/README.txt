@@ -12,3 +12,8 @@ dm-serif-display.woff2  dm-serif-display  OFL-1.1  (from @fontsource/dm-serif-di
 bebas-neue.woff2  bebas-neue  OFL-1.1  (from @fontsource/bebas-neue@5.3.1)
 jetbrains-mono.woff2  jetbrains-mono  OFL-1.1  (from @fontsource-variable/jetbrains-mono@5.3.1)
 caveat.woff2  caveat  OFL-1.1  (from @fontsource-variable/caveat@5.3.1)
+bagel-fat-one.woff2  bagel-fat-one  OFL-1.1  (from @fontsource/bagel-fat-one@5.3.1)
+shrikhand.woff2  shrikhand  OFL-1.1  (from @fontsource/shrikhand@5.3.1)
+pixelify-sans.woff2  pixelify-sans  OFL-1.1  (from @fontsource-variable/pixelify-sans@5.3.1)
+syne.woff2  syne  OFL-1.1  (from @fontsource-variable/syne@5.3.1)
+rethink-sans.woff2  rethink-sans  OFL-1.1  (from @fontsource-variable/rethink-sans@5.3.1)

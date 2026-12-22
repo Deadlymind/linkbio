@@ -5,7 +5,7 @@ import { type ReactNode, useState } from "react";
 import { t } from "@/i18n";
 import { toast } from "@/kit";
 import { uid } from "@/lib/bio/defaults";
-import { addAsset, changeBlock } from "@/lib/bio/edit";
+import { addAsset, changeBlock, GRID_MAX } from "@/lib/bio/edit";
 import { detectPlatform, getPlatform, PLATFORMS } from "@/lib/bio/icons";
 import { platformName } from "@/lib/bio/links";
 import type { Asset, Block, BlockType, ContactKind, FaqItem, GridItem, LinkAnimation, PageDoc, SocialItem } from "@/lib/bio/types";
@@ -18,19 +18,18 @@ type Fields<T extends BlockType> = {
   block: Of<T>;
   /** A label gathers what is typed into one step to undo. */
   set: (change: Partial<Of<T>>, label?: string) => void;
-  /** The same, with a new picture that the block will show. */
-  put: (asset: Asset, change: Partial<Of<T>>) => void;
+  /** New pictures and what they change, in one step. They took a moment to read, so the block is given as it is by then. */
+  put: (pictures: readonly Asset[], change: (now: Of<T>) => Partial<Of<T>>) => void;
   assets: PageDoc["assets"];
 };
 
 const of = (assets: PageDoc["assets"], id: string | null) => (id ? assets[id] : null);
 
 export function BlockFields({ block, desk }: { block: Block; desk: Desk }) {
-  const change = (more: Partial<Block>, base: (doc: PageDoc) => PageDoc, label?: string) => desk.set((now) => changeBlock(base(now), block.id, (one) => ({ ...one, ...more }) as Block), label && `${block.id} ${label}`);
   // Every branch below hands these to the fields of its own kind, which only change what that kind has.
   const tools = {
-    set: ((more: Partial<Block>, label?: string) => change(more, (doc) => doc, label)) as never,
-    put: ((asset: Asset, more: Partial<Block>) => change(more, (doc) => addAsset(doc, asset))) as never,
+    set: ((more: Partial<Block>, label?: string) => desk.set((now) => changeBlock(now, block.id, (one) => ({ ...one, ...more }) as Block), label && `${block.id} ${label}`)) as never,
+    put: ((pictures: readonly Asset[], more: (now: Block) => Partial<Block>) => desk.set((now) => changeBlock(pictures.reduce(addAsset, now), block.id, (one) => ({ ...one, ...more(one) }) as Block))) as never,
     assets: desk.doc.assets,
   };
   return (
@@ -86,7 +85,7 @@ function LinkFields({ block, set, put, assets }: Fields<"link">) {
         ]}
       />
       {block.leading === "icon" ? <IconField value={block.icon} onChange={(icon) => set({ icon })} /> : null}
-      {block.leading === "thumb" ? <PictureField label="Thumbnail" role="thumb" asset={of(assets, block.thumbId)} hint="Cropped to a square." onPick={(asset) => put(asset, { thumbId: asset.id })} onClear={() => set({ thumbId: null })} /> : null}
+      {block.leading === "thumb" ? <PictureField label="Thumbnail" role="thumb" asset={of(assets, block.thumbId)} hint="Cropped to a square." onPick={(asset) => put([asset], () => ({ thumbId: asset.id }))} onClear={() => set({ thumbId: null })} /> : null}
       <Switch label="Highlight" hint="Shows the button in the accent colour." checked={block.highlight} onChange={(highlight) => set({ highlight })} />
       <SelectField label="Attention animation" value={block.animation} onChange={(animation) => set({ animation })} options={Object.entries(MOVES).map(([value, name]) => ({ value: value as LinkAnimation, name }))} />
       <Switch label="Open in a new tab" checked={block.newTab} onChange={(newTab) => set({ newTab })} />
@@ -123,7 +122,7 @@ const TextFields = ({ block, set }: Fields<"text">) => (
 
 const ImageFields = ({ block, set, put, assets }: Fields<"image">) => (
   <>
-    <PictureField label="Image" wide role="content" asset={of(assets, block.assetId)} hint="Resized to at most 1280 pixels and stored inside the page." onPick={(asset) => put(asset, { assetId: asset.id })} onClear={() => set({ assetId: null })} />
+    <PictureField label="Image" wide role="content" asset={of(assets, block.assetId)} hint="Resized to at most 1280 pixels and stored inside the page." onPick={(asset) => put([asset], () => ({ assetId: asset.id }))} onClear={() => set({ assetId: null })} />
     <TextField label="Description for screen readers" value={block.alt} max={200} hint="Say what the picture shows." onChange={(alt) => set({ alt }, "alt")} />
     <TextField label="Caption (optional)" value={block.caption} max={200} onChange={(caption) => set({ caption }, "caption")} />
     <LinkField label="Link when clicked (optional)" value={block.url} onChange={(url) => set({ url }, "url")} />
@@ -174,7 +173,7 @@ function Parts<T extends { id: string }>({ items, onChange, name, children }: { 
   );
 }
 
-const MOST_PICTURES = 24;
+const MOST_PICTURES = GRID_MAX;
 
 function GridFields({ block, set, put, assets }: Fields<"grid">) {
   const [busy, setBusy] = useState(false);
@@ -185,11 +184,7 @@ function GridFields({ block, set, put, assets }: Fields<"grid">) {
     setBusy(true);
     const pictures = await readPictures(files.slice(0, room), "content");
     setBusy(false);
-    let items = block.items;
-    for (const picture of pictures) {
-      items = [...items, { id: uid("i"), assetId: picture.id, alt: "", url: "" }];
-      put(picture, { items });
-    }
+    if (pictures.length) put(pictures, (now) => ({ items: [...now.items, ...pictures.map((one) => ({ id: uid("i"), assetId: one.id, alt: "", url: "" }))].slice(0, MOST_PICTURES) }));
   };
   return (
     <>
@@ -311,7 +306,7 @@ function VideoFields({ block, set, put, assets }: Fields<"video">) {
         onChange={(url) => set({ url }, "url")}
       />
       <TextField label="Title" value={block.title} max={120} onChange={(title) => set({ title }, "title")} />
-      <PictureField label="Cover image (optional)" wide role="poster" asset={of(assets, block.posterId)} onPick={(asset) => put(asset, { posterId: asset.id })} onClear={() => set({ posterId: null })} />
+      <PictureField label="Cover image (optional)" wide role="poster" asset={of(assets, block.posterId)} onPick={(asset) => put([asset], () => ({ posterId: asset.id }))} onClear={() => set({ posterId: null })} />
       <p className="note">Privacy-friendly: the page shows only this cover and a play button. The player, and any request to the video site, starts when a visitor presses play. Without JavaScript the cover links to the video.</p>
     </>
   );

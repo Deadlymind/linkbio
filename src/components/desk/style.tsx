@@ -38,7 +38,7 @@ function Remix({ desk, looks }: { desk: Desk; looks: Looks }) {
       </button>
       <p className="note">{all ? "Everything is locked. Unlock a part to get a new look." : "A new look at every press, and always one that can be read."}</p>
       <fieldset className="locks">
-        <legend className="unseen">Keep as it is</legend>
+        <legend className="legend">Keep as it is</legend>
         {LOCKS.map(({ key, name }) => (
           <label key={key}>
             <input type="checkbox" className="unseen" checked={Boolean(locks[key])} onChange={(event) => setLocks((now) => ({ ...now, [key]: event.target.checked }))} />

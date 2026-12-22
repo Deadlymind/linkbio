@@ -6,7 +6,7 @@ import { createBlock, createDoc } from "./defaults";
 import { EXAMPLES, getExample } from "./examples";
 import { requests } from "./measure";
 import { MAX_STICKERS, normalizeDoc, usedAssetIds } from "./normalize";
-import { type RenderOptions, renderPage } from "./render";
+import { across, type RenderOptions, renderPage } from "./render";
 import type { Block, PageDoc, Sticker } from "./types";
 
 const options: RenderOptions = { mode: "export", assetUrl: (asset) => asset.dataUrl, fontUrl: () => "data:font/woff2;base64,AAAA", vcardHref: () => "data:text/vcard,x", now: Date.parse("2027-03-01") };
@@ -157,6 +157,21 @@ describe("renderPage", () => {
     // With its block hidden it is not in the file either.
     const hidden = { ...example, blocks: example.blocks.map((b, at) => (at ? b : { ...b, visible: false })) };
     expect(render(hidden).html).not.toContain('aria-label="New"');
+  });
+
+  it("keeps a sticker from beside a wide column in sight on a phone", () => {
+    expect(across({ h: 1, x: -18 }, "100vw")).toBe("calc(100% + -18px)");
+    // 260 pixels to the right of a block: never further than the edge of the screen.
+    expect(across({ h: 1, x: 260 }, "100vw")).toBe("min(calc(100% + 260px),calc(50% + 100vw/2 - 12px))");
+    expect(across({ h: 0, x: -260 }, "390px")).toBe("max(calc(0% + -260px),calc(50% - 390px/2 + 12px))");
+    expect(across({ h: 0.5, x: 0 }, "100vw")).toBe("calc(50% + 0px)");
+  });
+
+  it("does not turn (1) or (c) into signs of their own", () => {
+    const doc = createDoc();
+    const css = (font: string) => renderPage({ ...doc, theme: { ...doc.theme, fonts: { ...doc.theme.fonts, heading: font, body: font } } }, options).html;
+    expect(css("rethink-sans")).toContain("no-common-ligatures");
+    expect(css("fraunces")).not.toContain("no-common-ligatures");
   });
 
   it("marks parts only for the workspace", () => {

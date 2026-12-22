@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { addSticker, changeSticker, copyBlock, dressAs, hasRoom, insertBlocks, lookOf, makeSticker, moveBlock, newBlock, removeBlock, replaceUrl, restack, sameAs, wearLook } from "./edit";
+import { addSticker, blockRoom, changeSticker, copyBlock, dressAs, hasRoom, insertBlocks, lookOf, makeSticker, moveBlock, newBlock, pictureBlocks, removeBlock, replaceUrl, restack, sameAs, wearLook } from "./edit";
 import { getExample } from "./examples";
 import { pageLinks } from "./links";
-import { MAX_STICKERS } from "./normalize";
+import { MAX_BLOCKS, MAX_STICKERS, normalizeDoc } from "./normalize";
 import { getPreset } from "./themes";
-import type { PageDoc } from "./types";
+import type { Asset, PageDoc } from "./types";
 
 const page = (): PageDoc => getExample("illustrator")!.build();
 const spot = { on: "profile", h: 0, v: 0, x: 0, y: 0 } as const;
@@ -63,6 +63,26 @@ describe("changes to a page", () => {
     for (let i = 0; i < 100; i++) doc = addSticker(doc, makeSticker("star", spot, i));
     expect(doc.stickers.length).toBe(MAX_STICKERS);
     expect(hasRoom(doc)).toBe(false);
+  });
+
+  it("never holds more blocks than can be read again, and says how much room is left", () => {
+    const doc = page();
+    const many = Array.from({ length: MAX_BLOCKS + 20 }, () => newBlock("link"));
+    const full = insertBlocks(doc, many, doc.blocks[0].id);
+    expect(full.blocks.length).toBe(MAX_BLOCKS);
+    expect(full.blocks.at(-1)?.id).toBe(doc.blocks.at(-1)?.id);
+    expect(blockRoom(full)).toBe(0);
+    expect(copyBlock(full, full.blocks[0].id)).toBeNull();
+    // Two hundred used to be the end, and whatever came after it was gone after the next reload.
+    expect(normalizeDoc(JSON.parse(JSON.stringify(full))).blocks.length).toBe(MAX_BLOCKS);
+  });
+
+  it("puts one picture alone, several into a grid and very many into more than one", () => {
+    const pictures = Array.from({ length: 30 }, (_, at): Asset => ({ id: `p${at}`, name: "x.png", mime: "image/png", dataUrl: "data:image/png;base64,AA==", width: 1, height: 1 }));
+    expect(pictureBlocks(pictures.slice(0, 1))).toMatchObject([{ type: "image", assetId: "p0" }]);
+    const grids = pictureBlocks(pictures);
+    expect(grids.map((one) => one.type === "grid" && one.items.length)).toEqual([24, 6]);
+    expect(grids.flatMap((one) => (one.type === "grid" ? one.items.map((item) => item.assetId) : []))).toEqual(pictures.map((one) => one.id));
   });
 
   it("puts a sticker on top of the others, and below them", () => {

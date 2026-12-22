@@ -195,7 +195,7 @@ function settings(v: unknown, has: (id: unknown) => string | null): PageSettings
   return {
     title: str(s.title, "", 120),
     description: str(s.description, "", 320),
-    url: str(s.url, "", 500),
+    url: str(s.url, "", URL_MAX),
     faviconId: has(s.faviconId),
     socialImageId: has(s.socialImageId),
     lang: /^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})*$/.test(lang) ? lang : DEFAULT_SETTINGS.lang,
@@ -341,6 +341,9 @@ export function usedAssetIds(doc: Pick<PageDoc, "profile" | "blocks" | "stickers
 
 /** More than anybody needs, and few enough that every phone can draw them. */
 export const MAX_STICKERS = 60;
+/** Nobody scrolls this far. It keeps a broken file from bringing the browser down. */
+export const MAX_BLOCKS = 500;
+const MAX_ASSETS = 3000;
 
 export class DocError extends Error {}
 
@@ -352,7 +355,7 @@ export function normalizeDoc(input: unknown, opts: { newId?: boolean } = {}): Pa
   }
 
   const assets: Record<string, Asset> = {};
-  for (const [key, value] of Object.entries(obj(input.assets)).slice(0, 200)) {
+  for (const [key, value] of Object.entries(obj(input.assets)).slice(0, MAX_ASSETS)) {
     if (!/^[A-Za-z0-9_-]{1,40}$/.test(key)) continue;
     const a = asset(value, key);
     if (a) assets[key] = a;
@@ -361,7 +364,7 @@ export function normalizeDoc(input: unknown, opts: { newId?: boolean } = {}): Pa
 
   const blocks: Block[] = [];
   const seen = new Set<string>();
-  for (const raw of arr(input.blocks).slice(0, 200)) {
+  for (const raw of arr(input.blocks).slice(0, MAX_BLOCKS)) {
     const b = block(raw, has);
     if (!b) continue;
     if (seen.has(b.id)) b.id = uid("b");

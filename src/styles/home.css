@@ -33,8 +33,9 @@
 .title-name > * {
   grid-area: 1 / 1;
   min-width: 0;
-  margin-block: -0.12em;
-  padding: 0.12em 0;
+  /* A field cuts off what leaves its line, so the line is taller than it looks. */
+  margin-block: -0.24em;
+  line-height: 1.5;
 }
 .title-name > span {
   visibility: hidden;
@@ -171,6 +172,11 @@
   .title {
     font-size: clamp(38px, 12.2vw, 60px);
   }
+  /* The name has a line to itself, whatever stands before it. */
+  .title-name {
+    display: grid;
+    width: fit-content;
+  }
   .lead {
     margin-block: 14px 0;
     font-size: 17px;
@@ -208,14 +214,18 @@
     display: flex;
     flex: 1;
     min-width: 0;
+    overflow-x: auto;
+    scrollbar-width: none;
   }
   .tray-tabs > div button {
+    flex: none;
     min-height: 44px;
     padding: 6px 10px;
     border: 0;
     background: none;
     font-weight: 650;
     font-size: 16px;
+    white-space: nowrap;
     cursor: pointer;
   }
   .tray-tabs [aria-pressed="true"] {
@@ -277,8 +287,13 @@
   .tray .wardrobe button {
     padding-block: 3px 0;
   }
+  /* Without room for its name an outfit still says it to a screen reader. */
   .tray .wardrobe button > span:last-child {
-    display: none;
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
   }
   .tray .wardrobe .outfit {
     margin: 0;
@@ -306,6 +321,14 @@
 @media (max-width: 345px) {
   .hero .phone {
     --scale: 0.68;
+  }
+  .tray-tabs {
+    gap: 0;
+    padding-inline: 6px 2px;
+  }
+  .tray-tabs > div button {
+    padding-inline: 8px;
+    font-size: 15px;
   }
 }
 

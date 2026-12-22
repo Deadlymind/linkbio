@@ -5,33 +5,16 @@ import { renderMini } from "@/components/page/frame";
 import { Mini } from "@/components/page/mini";
 import { useAddresses } from "@/components/page/urls";
 import { locale, t } from "@/i18n";
-import { fileName, save, toast } from "@/kit";
+import { toast } from "@/kit";
 import { createDoc, uid } from "@/lib/bio/defaults";
 import { EXAMPLES } from "@/lib/bio/examples";
-import { DocError, normalizeDoc } from "@/lib/bio/normalize";
-import { deleteDoc, listDocs, loadDoc, pruned, saveDoc } from "@/lib/bio/storage";
+import { DocError } from "@/lib/bio/normalize";
+import { deleteDoc, listDocs, loadDoc, saveDoc } from "@/lib/bio/storage";
 import type { DocMeta, PageDoc } from "@/lib/bio/types";
 import { useOnce } from "@/lib/hooks";
+import { readBackup, saveBackup } from "./files";
 import { type Desk, own } from "./store";
 import { Window } from "./window";
-
-const MOST = 40 * 1024 * 1024;
-
-/** A page from a backup file. It arrives as a page of its own, next to what is there. */
-export async function readBackup(file: File): Promise<PageDoc> {
-  if (file.size > MOST) throw new DocError("This file is too large to be a LinkBio page.");
-  let data: unknown;
-  try {
-    data = JSON.parse(await file.text());
-  } catch {
-    throw new DocError("This file is not valid JSON.");
-  }
-  return normalizeDoc(data, { newId: true });
-}
-
-export function saveBackup(doc: PageDoc): void {
-  save(new Blob([JSON.stringify({ app: "linkbio", ...pruned(doc) }, null, 2)], { type: "application/json" }), fileName(doc.name, "linkbio.json", "page"));
-}
 
 /** Runs once the element has come into view. Real copies of pages are only made for those that can be seen. */
 function useSeen<T extends Element>(): [(element: T | null) => void, boolean] {
@@ -166,16 +149,17 @@ export function PagesWindow({ desk, onClose }: { desk: Desk; onClose: () => void
         },
       });
     });
-  const bring = (picked: File) =>
-    once(() =>
-      or("This file could not be imported.", async () => {
-        const found = await readBackup(picked);
-        await saveDoc(found);
-        await open(found, false);
-        toast.success(t('Imported "{name}".', { name: found.name }));
-        onClose();
-      }),
-    );
+  const bring = async (picked: File) => {
+    try {
+      const found = await readBackup(picked);
+      await saveDoc(found);
+      await open(found, false);
+      toast.success(t('Imported "{name}".', { name: found.name }));
+      onClose();
+    } catch (error) {
+      toast.error(t(error instanceof DocError ? error.message : "This file could not be imported."));
+    }
+  };
 
   const kept = pages?.some((page) => page.id === doc.id);
   return (
