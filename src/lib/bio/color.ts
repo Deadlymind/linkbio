@@ -53,10 +53,17 @@ export function contrast(a: string, b: string): number {
   return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05);
 }
 
-/** Black or white, whichever reads better on the colour. */
+/** Black or white, whichever reads better on the colour. On every colour one of the two reaches 4.5. */
 export function readableOn(bg: string): string {
-  return contrast(bg, "#ffffff") >= contrast(bg, "#111111") ? "#ffffff" : "#111111";
+  const white = contrast(bg, "#ffffff");
+  const soft = contrast(bg, "#111111");
+  if (Math.max(white, soft) >= 4.5) return white >= soft ? "#ffffff" : "#111111";
+  // In between, such as on #777777, only pure black does.
+  return "#000000";
 }
+
+/** The lowest contrast of a colour against several surfaces. */
+export const lowest = (fg: string, surfaces: readonly string[]): number => Math.min(...surfaces.map((one) => contrast(fg, one)));
 
 /**
  * Nudges `fg` toward black or white until it reaches the wanted contrast against `bg`, keeping

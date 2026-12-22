@@ -2,9 +2,11 @@ export const siteConfig = {
   name: "LinkBio",
   tagline: "Free link-in-bio page builder you host yourself",
   description:
-    "Build a link-in-bio page in your browser and export it as one self-contained HTML file. Twelve themes, drag-and-drop blocks, QR code, no account, no tracking, no monthly fee. Host it anywhere.",
+    "Dress up your link-in-bio page in the browser: stickers, twelve themes, a remix button and drag-and-drop blocks. Take it home as one self-contained HTML file. No account, no tracking, no monthly fee.",
   /** Set NEXT_PUBLIC_SITE_URL at build time to your production URL. */
   url: (process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000").replace(/\/$/, ""),
+  source: "https://github.com/Deadlymind/linkbio",
+  loadout: "https://deadlymind.com/loadout",
   keywords: [
     "link in bio",
     "link in bio page builder",
@@ -15,12 +17,13 @@ export const siteConfig = {
     "link page html export",
     "link in bio without account",
     "link in bio qr code",
+    "link in bio stickers",
   ],
 };
 
-export const navLinks = [
-  { href: "/#features", label: "Features" },
-  { href: "/#examples", label: "Examples" },
-  { href: "/faq/", label: "FAQ" },
-  { href: "/privacy/", label: "Privacy" },
+/** The pages in the header, and in the command palette. */
+export const pages = [
+  { href: "/builder/", title: "Builder" },
+  { href: "/faq/", title: "FAQ" },
+  { href: "/privacy/", title: "Privacy" },
 ];

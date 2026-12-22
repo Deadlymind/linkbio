@@ -1,5 +1,6 @@
 import { locale, rtl, t } from "@/i18n";
-import type { Block, PageDoc } from "./types";
+import { WORD_MAX } from "./stickers";
+import type { Block, PageDoc, Sticker } from "./types";
 
 // Only the factories below opt fields into translation. Object spread preserves
 // the symbol through immutable edits and undo. JSON and IndexedDB omit it, so
@@ -17,7 +18,7 @@ function mark<T extends object>(value: T, fields: string[]): T {
   return Object.keys(originals).length ? { ...value, [starter]: originals } : value;
 }
 
-function refresh<T extends object>(value: T): T {
+function refresh<T extends object>(value: T, max = Infinity): T {
   const originals = (value as Tracked)[starter];
   if (!originals) return value;
   const updates: Record<string, string> = {};
@@ -32,7 +33,7 @@ function refresh<T extends object>(value: T): T {
       continue;
     }
     const translated = field === "lang" ? locale() : field === "dir" ? (rtl() ? "rtl" : "ltr")
-      : source.split("\n").map(line => t(line)).join("\n");
+      : Array.from(source.split("\n").map(line => t(line)).join("\n")).slice(0, max).join("");
     if (translated !== shown) {
       changed = true;
       updates[field] = translated;
@@ -56,12 +57,17 @@ export function starterBlock(block: Block): Block {
   return mapBlock(block, true);
 }
 
+/** The word on a sticker. A translation that is too long for it is cut. */
+const word = (one: Sticker, init: boolean): Sticker => refresh(init ? mark(one, ["text"]) : one, WORD_MAX);
+export const starterSticker = (one: Sticker): Sticker => word(one, true);
+
 export function starterDoc(doc: PageDoc, example = false): PageDoc {
   return refresh({
     ...mark(doc, ["name"]),
     profile: refresh(mark(doc.profile, example ? ["bio", "handle"] : ["name", "bio", "handle"])),
     settings: refresh(mark(doc.settings, ["title", "description", "lang", "dir"])),
     blocks: doc.blocks.map(starterBlock),
+    stickers: doc.stickers.map(starterSticker),
   });
 }
 
@@ -70,6 +76,7 @@ export function refreshStarter(doc: PageDoc): PageDoc {
   const profile = refresh(root.profile);
   const settings = refresh(root.settings);
   const blocks = root.blocks.map(b => mapBlock(b, false));
-  return profile !== root.profile || settings !== root.settings || blocks.some((b, i) => b !== root.blocks[i])
-    ? { ...root, profile, settings, blocks } : root;
+  const stickers = root.stickers.map(one => word(one, false));
+  return profile !== root.profile || settings !== root.settings || blocks.some((b, i) => b !== root.blocks[i]) || stickers.some((one, i) => one !== root.stickers[i])
+    ? { ...root, profile, settings, blocks, stickers } : root;
 }

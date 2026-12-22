@@ -1,0 +1,150 @@
+/* Header, footer and the pages that are mostly text. */
+.site-head {
+  position: relative;
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  gap: 4px 18px;
+  padding: 10px var(--side);
+}
+.brand {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 10px;
+  font-family: var(--fat);
+  font-size: 23px;
+  letter-spacing: -0.01em;
+  line-height: 1;
+  text-decoration: none;
+}
+.brand img {
+  border-radius: 9px;
+}
+.site-head > nav {
+  display: flex;
+  margin-inline-start: 10px;
+}
+.site-head > nav a[href] {
+  padding: 9px 13px;
+  border-radius: 13px;
+  font-size: 16px;
+  font-weight: 600;
+  text-decoration: none;
+}
+.site-head > nav a:hover {
+  background: color-mix(in srgb, currentColor 10%, transparent);
+}
+.site-head > nav a[aria-current] {
+  text-decoration: underline;
+  text-decoration-thickness: 3px;
+  text-underline-offset: 0.36em;
+}
+.site-tools {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 2px;
+  margin-inline-start: auto;
+}
+.site-tools :is(.ld-lang, .icon-button, .k-loadout) {
+  height: 42px;
+  min-width: 42px;
+  border-radius: 14px;
+}
+.site-tools .pages-button {
+  display: none;
+}
+.pages .choice {
+  min-height: 58px;
+  padding-inline: 18px;
+  font-family: var(--fat);
+  font-size: 24px;
+}
+.theme-button svg:last-child,
+.dark .theme-button svg:first-child {
+  display: none;
+}
+.dark .theme-button svg:last-child {
+  display: block;
+}
+
+.site-foot {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 20px 48px;
+  align-items: end;
+  padding: 52px var(--side) 44px;
+  background: var(--ground);
+}
+.site-foot p {
+  max-width: 32em;
+}
+.site-foot strong {
+  display: block;
+  margin-block-end: 8px;
+  font-family: var(--fat);
+  font-weight: 800;
+  font-synthesis: none;
+  font-size: 28px;
+  letter-spacing: -0.01em;
+  line-height: 1.1;
+}
+.site-foot nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 24px;
+}
+.site-foot nav a {
+  padding-block: 8px;
+}
+
+main {
+  flex: 1;
+}
+
+@media (max-width: 720px) {
+  .site-head {
+    gap: 4px 8px;
+    padding-block: 7px;
+  }
+  .site-head > nav {
+    display: none;
+  }
+  .site-tools {
+    gap: 0;
+  }
+  .site-tools .pages-button {
+    display: inline-grid;
+  }
+  .site-tools :is(.ld-lang, .icon-button, .k-loadout) {
+    width: 44px;
+    height: 44px;
+  }
+  .brand {
+    gap: 8px;
+    font-size: 21px;
+  }
+  .site-foot {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .site-foot nav a {
+    padding-block: 12px;
+  }
+}
+/* A narrow phone keeps all four buttons. The name gets smaller, and at last only the mark is left. */
+@media (max-width: 379px) {
+  .site-head {
+    column-gap: 2px;
+  }
+  .brand {
+    gap: 7px;
+    font-size: 18px;
+  }
+}
+@media (max-width: 346px) {
+  .brand {
+    gap: 0;
+    font-size: 0;
+  }
+}

@@ -1,6 +1,11 @@
 /** The document model for one link-in-bio page. Everything here is plain JSON. */
+import type { PatternKind } from "./patterns";
 
-export const DOC_VERSION = 1;
+/**
+ * Version 1 had no stickers, patterns, name size or campaign tags. normalizeDoc opens it as it is
+ * and fills in values that leave the page looking the same.
+ */
+export const DOC_VERSION = 2;
 
 /** An image kept inside the document as a base64 data URL. */
 export interface Asset {
@@ -12,7 +17,8 @@ export interface Asset {
   name: string;
 }
 
-export type AvatarShape = "circle" | "rounded" | "square" | "blob";
+export const AVATAR_SHAPES = ["circle", "rounded", "square", "blob", "arch", "flower", "burst"] as const;
+export type AvatarShape = (typeof AVATAR_SHAPES)[number];
 
 export interface Profile {
   avatarId: string | null;
@@ -175,9 +181,41 @@ export type Block =
 
 export type BlockType = Block["type"];
 
+/** Where on its part of the page a sticker is fixed: at the start, in the middle or at the end. */
+export type Pin = 0 | 0.5 | 1;
+
+export interface Sticker {
+  id: string;
+  /** A drawing from the set (stickers.ts), or null for the visitor's own picture. */
+  art: string | null;
+  assetId: string | null;
+  /** The part of the page it sticks to and moves with: "profile" or the id of a block. */
+  on: string;
+  h: Pin;
+  v: Pin;
+  /** Pixels from the pin to the middle of the sticker. */
+  x: number;
+  y: number;
+  size: number;
+  /** Degrees. */
+  turn: number;
+  flip: boolean;
+  /** Behind the texts and buttons instead of in front of them. */
+  behind: boolean;
+  /** Hex, or "" for the colours it was drawn in. */
+  colour: string;
+  second: string;
+  /** The word on a word sticker. */
+  text: string;
+  /** Without the white edge. */
+  bare: boolean;
+}
+
 export interface Background {
-  type: "color" | "gradient" | "image";
+  type: "color" | "gradient" | "pattern" | "image";
+  /** The plain colour, and the ground of a pattern. */
   color: string;
+  pattern: { kind: PatternKind; ink: string; size: number };
   gradient: { kind: "linear" | "radial"; angle: number; from: string; via: string | null; to: string };
   imageId: string | null;
   overlay: string;
@@ -185,10 +223,14 @@ export interface Background {
   overlayOpacity: number;
   /** Pixels of blur on the background image. */
   blur: number;
+  /** A sheet in the plain colour between the background and the page, so that texts stand on something calm. */
+  sheet: boolean;
 }
 
-export type ButtonStyle = "fill" | "outline" | "soft" | "shadow";
-export type ButtonShape = "pill" | "rounded" | "square";
+export const BUTTON_STYLES = ["fill", "outline", "soft", "shadow", "sticker"] as const;
+export type ButtonStyle = (typeof BUTTON_STYLES)[number];
+export const BUTTON_SHAPES = ["pill", "rounded", "square", "leaf", "bubble", "wobble"] as const;
+export type ButtonShape = (typeof BUTTON_SHAPES)[number];
 
 export interface Theme {
   /** The preset this theme started from. Only informational. */
@@ -203,9 +245,20 @@ export interface Theme {
     shadow: string;
   };
   button: { style: ButtonStyle; shape: ButtonShape };
-  fonts: { heading: string; body: string; size: "sm" | "md" | "lg" };
+  /** `scale` is the size of the name, in sizes of the running text. */
+  fonts: { heading: string; body: string; size: "sm" | "md" | "lg"; scale: number };
   spacing: { gap: number; width: number; padding: number };
   animation: { entrance: "none" | "fade" | "rise" | "pop"; hover: "none" | "lift" | "grow" | "tilt" };
+}
+
+/** Tags on web links that tell the statistics of the linked site where a visitor came from. */
+export interface Campaign {
+  on: boolean;
+  source: string;
+  medium: string;
+  name: string;
+  /** Also say which button was pressed. */
+  each: boolean;
 }
 
 export interface PageSettings {
@@ -219,6 +272,7 @@ export interface PageSettings {
   dir: "ltr" | "rtl";
   noindex: boolean;
   footer: string;
+  campaign: Campaign;
 }
 
 export interface PageDoc {
@@ -229,6 +283,7 @@ export interface PageDoc {
   updatedAt: number;
   profile: Profile;
   blocks: Block[];
+  stickers: Sticker[];
   theme: Theme;
   settings: PageSettings;
   assets: Record<string, Asset>;

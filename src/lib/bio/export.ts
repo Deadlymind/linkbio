@@ -91,12 +91,12 @@ export async function exportSingle(doc: PageDoc): Promise<SingleExport> {
 
 export interface ZipExport {
   zip: Uint8Array;
-  fileName: string;
   files: { path: string; bytes: number }[];
   rendered: Rendered;
 }
 
-export function slugify(value: string, fallback = "page"): string {
+/** For the paths inside the ZIP. They become addresses, so only the plainest letters are used. */
+function slugify(value: string, fallback: string): string {
   const slug = value
     .normalize("NFKD")
     .replace(/[\u0300-\u036f]/g, "")
@@ -175,7 +175,6 @@ export async function exportZip(doc: PageDoc): Promise<ZipExport> {
   const zip = zipSync(files, { level: 6 });
   return {
     zip,
-    fileName: `${slugify(doc.name || pageTitle(doc))}-linkbio.zip`,
     files: Object.entries(files)
       .map(([path, data]) => ({ path, bytes: data.length }))
       .sort((a, b) => (a.path === "index.html" ? -1 : b.path === "index.html" ? 1 : a.path.localeCompare(b.path))),
@@ -257,26 +256,4 @@ ${rendered.usesFrames ? "- A video loads from its video site only after a visito
 ${hasSocialFile && !hasSocial ? "- The social preview picture is in this folder, but it is not referenced yet, because\n  link previews need a full address. Set the page address in LinkBio (Settings > Page\n  address) and export again.\n" : ""}${url ? `- The page was exported for ${url}. If it ends up somewhere else, set the new address\n  in LinkBio and export again so the canonical link and share preview are right.\n` : "- No page address was set, so the page has no canonical link. Set one in LinkBio\n  (Settings > Page address) and export again once you know where it will live.\n"}- To change the page, edit it in LinkBio and export again. Keep the JSON backup
   (Pages > Export JSON) so you can reopen it on another device.
 `;
-}
-
-export function downloadBlob(data: Uint8Array | string | Blob, type: string, fileName: string): void {
-  const url = URL.createObjectURL(new Blob([data as BlobPart], { type }));
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = fileName;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 10_000);
-}
-
-export function formatBytes(n: number): string {
-  if (locale() !== "en") {
-    const scale = n < 1024 ? 1 : n < 1048576 ? 1024 : 1048576;
-    const unit = scale === 1 ? "byte" : scale === 1024 ? "kilobyte" : "megabyte";
-    return new Intl.NumberFormat(locale(), { style: "unit", unit, maximumFractionDigits: 1 }).format(n / scale);
-  }
-  if (n < 1024) return `${n} B`;
-  if (n < 1024 * 1024) return `${(n / 1024).toFixed(n < 10240 ? 1 : 0)} KB`;
-  return `${(n / 1024 / 1024).toFixed(1)} MB`;
 }

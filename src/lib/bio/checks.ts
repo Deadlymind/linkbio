@@ -1,104 +1,110 @@
+/** Everything worth telling somebody before their page goes out. */
 import { plural, t } from "@/i18n";
-import { contrast, fixContrast } from "./color";
-import { backgroundSamples, buttonSurfaces, linkProblems, pageDescription } from "./render";
-import type { PageDoc, Theme } from "./types";
+import { contrast, lowest } from "./color";
+import { backgroundSamples, buttonSurfaces, READABLE, readableAlternative, readableTheme } from "./look";
+import { pageLinks } from "./links";
+import { pageDescription } from "./render";
+import { getArt, paints } from "./stickers";
+import type { Block, PageDoc, Theme } from "./types";
 import { checkUrl } from "./url";
 
 export interface ContrastReport {
-  /** Lowest ratio found across everything the label can sit on. */
+  /** The lowest ratio on everything the text can stand on. */
   ratio: number;
-  /** AA for normal text needs 4.5. */
   pass: boolean;
-  /** A colour that would pass, close to the current one. */
-  suggestion: string;
-  /** The surface that gave the lowest ratio. */
-  against: string;
-  /** True when the surface is a photo and the result is a worst-case estimate. */
+  /** A colour close to the present one that can be read everywhere, or null when no single colour can. */
+  suggestion: string | null;
+  /** True when a photo lies behind the text: then the result is the worst case. */
   estimated: boolean;
 }
 
-function worst(fg: string, surfaces: string[]): { ratio: number; against: string } {
-  let ratio = Infinity;
-  let against = surfaces[0];
-  for (const s of surfaces) {
-    const r = contrast(fg, s);
-    if (r < ratio) {
-      ratio = r;
-      against = s;
-    }
-  }
-  return { ratio, against };
+function report(fg: string, surfaces: readonly string[], estimated: boolean): ContrastReport {
+  const ratio = lowest(fg, surfaces);
+  return { ratio, pass: ratio >= READABLE, suggestion: readableAlternative(fg, surfaces), estimated };
 }
 
-function suggest(fg: string, surfaces: string[]): string {
-  let color = fg;
-  // Fix against each surface in turn; two passes settle gradients with opposite ends.
-  for (let pass = 0; pass < 2; pass++) for (const s of surfaces) color = fixContrast(color, s);
-  return color;
-}
+/** The labels of the buttons on what the button style puts under them. */
+export const buttonContrast = (theme: Theme): ContrastReport => report(theme.colors.buttonText, buttonSurfaces(theme), theme.background.type === "image" && (theme.button.style === "soft" || theme.button.style === "outline"));
 
-/** Contrast of button labels against the button surface (which depends on the button style). */
-export function buttonContrast(theme: Theme): ContrastReport {
-  const surfaces = buttonSurfaces(theme);
-  const { ratio, against } = worst(theme.colors.buttonText, surfaces);
-  return {
-    ratio,
-    pass: ratio >= 4.5,
-    suggestion: suggest(theme.colors.buttonText, surfaces),
-    against,
-    estimated: theme.background.type === "image" && theme.button.style !== "fill" && theme.button.style !== "shadow",
-  };
-}
+/** The texts of the page on its background. */
+export const textContrast = (theme: Theme): ContrastReport => report(theme.colors.text, backgroundSamples(theme), theme.background.type === "image" && !theme.background.sheet);
 
-/** Contrast of the page text against the background. */
-export function textContrast(theme: Theme): ContrastReport {
-  const surfaces = backgroundSamples(theme);
-  const { ratio, against } = worst(theme.colors.text, surfaces);
-  return { ratio, pass: ratio >= 4.5, suggestion: suggest(theme.colors.text, surfaces), against, estimated: theme.background.type === "image" };
+/** The theme with that one text made readable. When no colour can do it, the background moves as well. */
+export function repaired(theme: Theme, what: "text" | "button"): Theme {
+  const { suggestion } = what === "text" ? textContrast(theme) : buttonContrast(theme);
+  if (!suggestion) return readableTheme(theme);
+  return { ...theme, colors: { ...theme.colors, [what === "text" ? "text" : "buttonText"]: suggestion } };
 }
 
 export interface Issue {
+  /** "error": something on the page will not work. "warning": it works, but not for everybody. "info": good to know. */
   level: "error" | "warning" | "info";
   message: string;
   blockId?: string;
-  /** Which editor tab fixes it. */
-  where?: "content" | "design" | "settings";
+  /** Which part of the workspace settles it. */
+  where: "blocks" | "style" | "page";
 }
 
-/** Everything worth telling the user before they publish. */
+const holdsText = (block: Block) => block.type === "header" || block.type === "text";
+
 export function reviewDoc(doc: PageDoc): Issue[] {
   const issues: Issue[] = [];
-  for (const p of linkProblems(doc)) issues.push({ level: "error", message: p.message, blockId: p.blockId, where: "content" });
+  const add = (level: Issue["level"], where: Issue["where"], message: string, blockId?: string) => issues.push({ level, where, message, blockId });
 
-  const bc = buttonContrast(doc.theme);
-  if (!bc.pass) issues.push({ level: "warning", message: t("Button text is hard to read (contrast {ratio}:1, 4.5:1 is recommended).", { ratio: bc.ratio.toFixed(1) }), where: "design" });
-  const tc = textContrast(doc.theme);
-  if (!tc.pass) issues.push({ level: "warning", message: t("Page text is hard to read on the background (contrast {ratio}:1).", { ratio: tc.ratio.toFixed(1) }), where: "design" });
+  for (const link of pageLinks(doc)) {
+    if (link.problem) add("error", "blocks", link.url.trim() ? `${link.label}: ${link.problem}` : link.problem, link.blockId);
+    else if (link.twin !== null) add("info", "blocks", t("{first} and {second} lead to the same address.", { first: link.twin, second: link.label }), link.blockId);
+    else if (link.hint) add("info", "blocks", `${link.label}: ${link.hint}`, link.blockId);
+  }
 
+  const button = buttonContrast(doc.theme);
+  if (!button.pass) add("warning", "style", t("Button text is hard to read (contrast {ratio}:1, 4.5:1 is recommended).", { ratio: button.ratio.toFixed(1) }));
+  const text = textContrast(doc.theme);
+  if (!text.pass) add("warning", "style", t("Page text is hard to read on the background (contrast {ratio}:1).", { ratio: text.ratio.toFixed(1) }));
+
+  // A sticker behind a text is part of its background.
+  const types = new Map(doc.blocks.map((block) => [block.id, block]));
+  for (const one of doc.stickers) {
+    const art = one.behind && one.art && one.size >= 80 ? getArt(one.art) : undefined;
+    const on = types.get(one.on);
+    if (!art || (one.on !== "profile" && !(on && holdsText(on) && on.visible))) continue;
+    if (contrast(doc.theme.colors.text, paints(art, one.colour, one.second)["1"]) < READABLE) add("warning", "style", t("A sticker behind a text makes it hard to read. Give the sticker another colour or move it away."), one.on);
+  }
+
+  const now = Date.now();
   for (const b of doc.blocks) {
     if (!b.visible) continue;
-    if (b.type === "image" && b.assetId && !b.alt.trim()) issues.push({ level: "warning", message: t("An image has no description for screen readers."), blockId: b.id, where: "content" });
-    if (b.type === "image" && !b.assetId) issues.push({ level: "info", message: t("An image block is empty and will be left out."), blockId: b.id, where: "content" });
-    if (b.type === "grid" && b.items.some((i) => i.assetId && !i.alt.trim())) issues.push({ level: "warning", message: t("Some grid images have no description for screen readers."), blockId: b.id, where: "content" });
-    if (b.type === "vcard" && ![b.firstName, b.lastName, b.org].some((s) => s.trim())) issues.push({ level: "error", message: t("The save-contact button needs at least a name or a company."), blockId: b.id, where: "content" });
-    if (b.type === "link" && b.schedule.from && b.schedule.until && Date.parse(b.schedule.until) <= Date.parse(b.schedule.from)) {
-      issues.push({ level: "error", message: t('Link "{name}" ends before it starts.', { name: b.title || t("Untitled") }), blockId: b.id, where: "content" });
-    }
-    if (b.type === "link" && b.leading === "thumb" && !b.thumbId) issues.push({ level: "info", message: t('Link "{name}" is set to show a thumbnail but has none.', { name: b.title || t("Untitled") }), blockId: b.id, where: "content" });
+    const name = "title" in b && b.title.trim() ? b.title.trim() : t("Untitled");
+    if (b.type === "image" && b.assetId && !b.alt.trim()) add("warning", "blocks", t("An image has no description for screen readers."), b.id);
+    if (b.type === "image" && !b.assetId) add("info", "blocks", t("An image block is empty and will be left out."), b.id);
+    if (b.type === "grid" && !b.items.some((one) => one.assetId)) add("info", "blocks", t("An image grid is empty and will be left out."), b.id);
+    if (b.type === "grid" && b.items.some((one) => one.assetId && !one.alt.trim())) add("warning", "blocks", t("Some grid images have no description for screen readers."), b.id);
+    if (b.type === "vcard" && ![b.firstName, b.lastName, b.org].some((one) => one.trim())) add("error", "blocks", t("The save-contact button needs at least a name or a company."), b.id);
+    if (b.type === "faq" && b.items.some((one) => !one.q.trim() && one.a.trim())) add("warning", "blocks", t("An answer without a question is left out of the page."), b.id);
+    if (b.type === "countdown" && Date.parse(b.target) < now) add("info", "blocks", t('The countdown "{name}" is over and shows its last words.', { name }), b.id);
+    if (b.type !== "link") continue;
+    const { from, until } = b.schedule;
+    if (from && until && Date.parse(until) <= Date.parse(from)) add("error", "blocks", t('Link "{name}" ends before it starts.', { name }), b.id);
+    else if (until && Date.parse(until) <= now) add("info", "blocks", t('Link "{name}" has ended and is not shown any more.', { name }), b.id);
+    else if (from && Date.parse(from) > now) add("info", "blocks", t('Link "{name}" is not shown yet. It appears by itself on its date.', { name }), b.id);
+    if (b.leading === "thumb" && !b.thumbId) add("info", "blocks", t('Link "{name}" is set to show a thumbnail but has none.', { name }), b.id);
   }
 
-  if (!doc.profile.name.trim() && !doc.settings.title.trim()) issues.push({ level: "warning", message: t("The page has no title. Add a display name or a page title."), where: "settings" });
-  if (!pageDescription(doc)) issues.push({ level: "info", message: t("Add a description so search engines and link previews have something to show."), where: "settings" });
-  if (!doc.settings.url.trim()) {
-    issues.push({ level: "info", message: t("No page address set yet. Add it for a canonical link, share previews and the QR code."), where: "settings" });
+  const { settings } = doc;
+  if (!doc.profile.name.trim() && !settings.title.trim()) add("warning", "page", t("The page has no title. Add a display name or a page title."));
+  if (!pageDescription(doc)) add("info", "page", t("Add a description so search engines and link previews have something to show."));
+  if (!settings.url.trim()) {
+    add("info", "page", t("No page address set yet. Add it for a canonical link, share previews and the QR code."));
+    if (settings.socialImageId) add("warning", "page", t("The social preview image needs the page address to work. Set it in Settings."));
   } else {
-    const r = checkUrl(doc.settings.url, { webOnly: true });
-    if (!r.ok) issues.push({ level: "error", message: `${t("Page address")}: ${r.message}`, where: "settings" });
+    const checked = checkUrl(settings.url, { webOnly: true });
+    if (!checked.ok) add("error", "page", `${t("Page address")}: ${checked.message}`);
   }
-  if (doc.settings.socialImageId && !doc.settings.url.trim()) {
-    issues.push({ level: "warning", message: t("The social preview image needs the page address to work. Set it in Settings."), where: "settings" });
-  }
+  if (settings.campaign.on && !settings.campaign.source.trim()) add("warning", "page", t("Campaign tags are switched on, but the source is empty. Most statistics ignore tags without a source."));
+  if (settings.noindex) add("info", "page", t("Search engines are asked to leave this page out."));
   const hidden = doc.blocks.filter((b) => !b.visible).length;
-  if (hidden) issues.push({ level: "info", message: plural(hidden, "{count} hidden block is left out of the export.", "{count} hidden blocks are left out of the export."), where: "content" });
-  return issues;
+  if (hidden) add("info", "blocks", plural(hidden, "{count} hidden block is left out of the export.", "{count} hidden blocks are left out of the export."));
+
+  const order = { error: 0, warning: 1, info: 2 };
+  return issues.sort((a, b) => order[a.level] - order[b.level]);
 }

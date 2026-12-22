@@ -16,6 +16,8 @@ export interface FontDef {
   weights: string;
   /** Weight used for headings and button labels. */
   bold: number;
+  /** How wide its letters are, compared with an ordinary sans. Long names are set smaller by this. */
+  wide?: number;
 }
 
 const SANS = 'system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif';
@@ -36,9 +38,14 @@ export const FONTS: FontDef[] = [
   { id: "playfair-display", label: "Playfair Display", kind: "serif", file: "playfair-display.woff2", family: "LB Playfair", fallback: SERIF, weights: "400 900", bold: 700 },
   { id: "lora", label: "Lora", kind: "serif", file: "lora.woff2", family: "LB Lora", fallback: SERIF, weights: "400 700", bold: 650 },
   { id: "dm-serif-display", label: "DM Serif Display", kind: "display", file: "dm-serif-display.woff2", family: "LB DM Serif", fallback: SERIF, weights: "400", bold: 400 },
-  { id: "bebas-neue", label: "Bebas Neue", kind: "display", file: "bebas-neue.woff2", family: "LB Bebas", fallback: `Impact,"Arial Narrow",${SANS}`, weights: "400", bold: 400 },
+  { id: "bebas-neue", label: "Bebas Neue", kind: "display", file: "bebas-neue.woff2", family: "LB Bebas", fallback: `Impact,"Arial Narrow",${SANS}`, weights: "400", bold: 400, wide: 0.68 },
   { id: "jetbrains-mono", label: "JetBrains Mono", kind: "mono", file: "jetbrains-mono.woff2", family: "LB JetBrains Mono", fallback: MONO, weights: "100 800", bold: 700 },
-  { id: "caveat", label: "Caveat", kind: "hand", file: "caveat.woff2", family: "LB Caveat", fallback: `"Comic Sans MS","Segoe Print",cursive`, weights: "400 700", bold: 700 },
+  { id: "caveat", label: "Caveat", kind: "hand", file: "caveat.woff2", family: "LB Caveat", fallback: `"Comic Sans MS","Segoe Print",cursive`, weights: "400 700", bold: 700, wide: 0.75 },
+  { id: "bagel-fat-one", label: "Bagel Fat One", kind: "display", file: "bagel-fat-one.woff2", family: "LB Bagel", fallback: `ui-rounded,"Arial Rounded MT Bold",${SANS}`, weights: "400", bold: 400, wide: 1.02 },
+  { id: "shrikhand", label: "Shrikhand", kind: "display", file: "shrikhand.woff2", family: "LB Shrikhand", fallback: `"Cooper Black",${SERIF}`, weights: "400", bold: 400, wide: 1.05 },
+  { id: "pixelify-sans", label: "Pixelify Sans", kind: "display", file: "pixelify-sans.woff2", family: "LB Pixelify", fallback: MONO, weights: "400 700", bold: 700, wide: 1.05 },
+  { id: "syne", label: "Syne", kind: "display", file: "syne.woff2", family: "LB Syne", fallback: SANS, weights: "400 800", bold: 800, wide: 1.25 },
+  { id: "rethink-sans", label: "Rethink Sans", kind: "sans", file: "rethink-sans.woff2", family: "LB Rethink", fallback: SANS, weights: "400 800", bold: 800 },
 ];
 
 const BY_ID = new Map(FONTS.map((f) => [f.id, f]));

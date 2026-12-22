@@ -5,6 +5,9 @@ import type { DocMeta, PageDoc } from "./types";
  * Pages are kept in the browser's IndexedDB (documents can hold several megabytes of images,
  * more than localStorage allows). A small `meta` store makes listing pages cheap. When
  * IndexedDB is not available, localStorage is used instead.
+ *
+ * The names of the database and the keys are the ones of the first version: pages from then are
+ * still there.
  */
 
 const DB_NAME = "linkbio";
@@ -26,7 +29,16 @@ function openDb(): Promise<IDBDatabase | null> {
         if (!db.objectStoreNames.contains(DOCS)) db.createObjectStore(DOCS, { keyPath: "id" });
         if (!db.objectStoreNames.contains(META)) db.createObjectStore(META, { keyPath: "id" });
       };
-      req.onsuccess = () => resolve(req.result);
+      req.onsuccess = () => {
+        const db = req.result;
+        // The browser closes a database when its data is cleared. The next access opens it again.
+        db.onclose = () => (dbPromise = null);
+        db.onversionchange = () => {
+          db.close();
+          dbPromise = null;
+        };
+        resolve(db);
+      };
       req.onerror = () => resolve(null);
       req.onblocked = () => resolve(null);
     } catch {
@@ -92,37 +104,41 @@ export async function listDocs(): Promise<DocMeta[]> {
   return list.sort((a, b) => b.updatedAt - a.updatedAt);
 }
 
+/** The page as it was stored, or null when there is none with this id. Throws a DocError when it cannot be read. */
 export async function loadDoc(id: string): Promise<PageDoc | null> {
   const db = await openDb();
-  let raw: unknown;
-  if (!db) {
-    try {
-      raw = JSON.parse(localStorage.getItem(LS_PREFIX + id) ?? "null");
-    } catch {
-      raw = null;
-    }
-  } else {
-    raw = await request(db.transaction(DOCS, "readonly").objectStore(DOCS).get(id));
-  }
-  if (!raw) return null;
-  try {
-    return normalizeDoc(raw);
-  } catch {
-    return null;
-  }
+  const raw: unknown = db ? await request(db.transaction(DOCS, "readonly").objectStore(DOCS).get(id)) : JSON.parse(localStorage.getItem(LS_PREFIX + id) ?? "null");
+  return raw ? normalizeDoc(raw) : null;
 }
 
-export async function saveDoc(doc: PageDoc): Promise<void> {
+/**
+ * Stores the page. `seen` is the time stamp of the version this window knows. When another window
+ * has stored a different one since, nothing is written and the answer is false. Reading and writing
+ * happen in one transaction, so no window can slip in between.
+ */
+export async function saveDoc(doc: PageDoc, seen: number | null = null): Promise<boolean> {
   const clean = pruned(doc);
   const db = await openDb();
   if (!db) {
-    localStorage.setItem(LS_PREFIX + clean.id, JSON.stringify(clean));
-    return;
+    const key = LS_PREFIX + clean.id;
+    const stored = seen === null ? null : (JSON.parse(localStorage.getItem(key) ?? "null") as { updatedAt?: number } | null);
+    if (stored && stored.updatedAt !== seen) return false;
+    localStorage.setItem(key, JSON.stringify(clean));
+    return true;
   }
   const tx = db.transaction([DOCS, META], "readwrite");
+  const finished = done(tx);
+  if (seen !== null) {
+    const stored = (await request(tx.objectStore(META).get(clean.id))) as DocMeta | undefined;
+    if (stored && stored.updatedAt !== seen) {
+      await finished;
+      return false;
+    }
+  }
   tx.objectStore(DOCS).put(clean);
   tx.objectStore(META).put(metaOf(clean));
-  await done(tx);
+  await finished;
+  return true;
 }
 
 export async function deleteDoc(id: string): Promise<void> {
@@ -135,6 +151,18 @@ export async function deleteDoc(id: string): Promise<void> {
   tx.objectStore(DOCS).delete(id);
   tx.objectStore(META).delete(id);
   await done(tx);
+}
+
+/** Removes every page. */
+export async function deleteAll(): Promise<void> {
+  const db = await openDb();
+  if (db) {
+    const tx = db.transaction([DOCS, META], "readwrite");
+    tx.objectStore(DOCS).clear();
+    tx.objectStore(META).clear();
+    await done(tx);
+  }
+  for (const key of Object.keys(localStorage)) if (key.startsWith(LS_PREFIX) || key === CURRENT_KEY) localStorage.removeItem(key);
 }
 
 export function getCurrentId(): string | null {

@@ -27,6 +27,11 @@ const fonts = [
   ["@fontsource/bebas-neue", "bebas-neue-latin-400-normal.woff2", "bebas-neue"],
   ["@fontsource-variable/jetbrains-mono", "jetbrains-mono-latin-wght-normal.woff2", "jetbrains-mono"],
   ["@fontsource-variable/caveat", "caveat-latin-wght-normal.woff2", "caveat"],
+  ["@fontsource/bagel-fat-one", "bagel-fat-one-latin-400-normal.woff2", "bagel-fat-one"],
+  ["@fontsource/shrikhand", "shrikhand-latin-400-normal.woff2", "shrikhand"],
+  ["@fontsource-variable/pixelify-sans", "pixelify-sans-latin-wght-normal.woff2", "pixelify-sans"],
+  ["@fontsource-variable/syne", "syne-latin-wght-normal.woff2", "syne"],
+  ["@fontsource-variable/rethink-sans", "rethink-sans-latin-wght-normal.woff2", "rethink-sans"],
 ];
 
 await mkdir(path.join(out, "licenses"), { recursive: true });
@@ -37,6 +42,10 @@ for (const [pkg, file, name] of fonts) {
   const meta = JSON.parse(await readFile(path.join(modules, pkg, "package.json"), "utf8"));
   lines.push(`${name}.woff2  ${meta.fontName ?? name}  ${meta.license ?? "OFL-1.1"}  (from ${pkg}@${meta.version})`);
 }
+// Accented letters for the app's own headings. Exported pages do not use this file.
+const own = path.join(root, "src", "app", "fonts");
+await mkdir(own, { recursive: true });
+await copyFile(path.join(modules, "@fontsource/bagel-fat-one", "files", "bagel-fat-one-latin-ext-400-normal.woff2"), path.join(own, "bagel-fat-one-latin-ext.woff2"));
 await writeFile(
   path.join(out, "licenses", "README.txt"),
   `Fonts bundled with LinkBio (Latin subsets, WOFF2). Licence texts are in this folder.\n\n${lines.join("\n")}\n`,

@@ -42,7 +42,7 @@ export function checkUrl(input: string, opts: { webOnly?: boolean } = {}): UrlCh
   const squeezed = raw.replace(JUNK, "");
   const kept = raw.replace(CONTROL, "");
   const schemeMatch = /^([a-z][a-z0-9+.-]*):/i.exec(squeezed);
-  const looksLikeHostPort = schemeMatch && /^[a-z0-9.-]+:\d+(\/|$)/i.test(squeezed) && squeezed.includes(".");
+  const looksLikeHostPort = schemeMatch && /^[a-z0-9.-]+:\d+([/?#]|$)/i.test(squeezed) && (squeezed.includes(".") || /^localhost:/i.test(squeezed));
 
   if (!schemeMatch || looksLikeHostPort) {
     // tiktok.com/@john.doe has an @ and a dot too, but a slash before the @ means it is a web address.
@@ -88,6 +88,10 @@ export function checkUrl(input: string, opts: { webOnly?: boolean } = {}): UrlCh
     }
     if (!url.hostname || (!url.hostname.includes(".") && url.hostname !== "localhost")) {
       return { ok: false, reason: "invalid", message: t("The address needs a domain, like example.com.") };
+    }
+    // "www.example,com" is a slip that browsers take for a domain.
+    if (!/^(?:[a-z0-9_-]+\.)*[a-z0-9_-]+\.?$/i.test(url.hostname)) {
+      return { ok: false, reason: "invalid", message: t("This link is not valid. Check for typos.") };
     }
     if (url.username || url.password) {
       return { ok: false, reason: "invalid", message: t("Links with a user name or password in them are not allowed.") };

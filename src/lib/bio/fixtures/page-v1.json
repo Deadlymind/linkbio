@@ -1,0 +1,352 @@
+{
+ "app": "linkbio",
+ "version": 1,
+ "id": "page-v1",
+ "name": "Kiln & Clay",
+ "createdAt": 1752000000000,
+ "updatedAt": 1752500000000,
+ "profile": {
+  "avatarId": "sh-av",
+  "avatarShape": "rounded",
+  "avatarSize": 96,
+  "avatarRing": true,
+  "name": "Kiln & Clay",
+  "handle": "Small-batch ceramics",
+  "bio": "Mugs, bowls and vases thrown by hand in a two-person studio.",
+  "verified": false
+ },
+ "blocks": [
+  {
+   "id": "ex-shopb1",
+   "visible": true,
+   "type": "link",
+   "title": "Shop the autumn collection",
+   "subtitle": "",
+   "url": "https://example.com/collections/autumn",
+   "leading": "icon",
+   "icon": "shopping-bag",
+   "thumbId": null,
+   "highlight": true,
+   "animation": "none",
+   "newTab": false,
+   "schedule": {
+    "from": "",
+    "until": ""
+   }
+  },
+  {
+   "id": "ex-shopb2",
+   "visible": true,
+   "type": "countdown",
+   "title": "Next kiln drop",
+   "target": "2031-05-01T18:00:00.000Z",
+   "doneText": "The drop is live!"
+  },
+  {
+   "id": "ex-shopb3",
+   "visible": true,
+   "type": "grid",
+   "columns": 2,
+   "items": [
+    {
+     "id": "ex-shopi1",
+     "assetId": "sh-1",
+     "alt": "Speckled clay mug",
+     "url": "https://example.com/products/speckled-mug"
+    },
+    {
+     "id": "ex-shopi2",
+     "assetId": "sh-2",
+     "alt": "Sage green vase",
+     "url": "https://example.com/products/sage-vase"
+    },
+    {
+     "id": "ex-shopi3",
+     "assetId": "sh-3",
+     "alt": "Wide serving bowl",
+     "url": "https://example.com/products/serving-bowl"
+    },
+    {
+     "id": "ex-shopi4",
+     "assetId": "sh-4",
+     "alt": "Blush pink mug",
+     "url": "https://example.com/products/blush-mug"
+    }
+   ]
+  },
+  {
+   "id": "ex-shopb4",
+   "visible": true,
+   "type": "link",
+   "title": "Gift cards",
+   "subtitle": "",
+   "url": "https://example.com/gift-cards",
+   "leading": "icon",
+   "icon": "gift",
+   "thumbId": null,
+   "highlight": false,
+   "animation": "none",
+   "newTab": false,
+   "schedule": {
+    "from": "",
+    "until": ""
+   }
+  },
+  {
+   "id": "ex-shopb5",
+   "visible": true,
+   "type": "link",
+   "title": "How to care for your pieces",
+   "subtitle": "",
+   "url": "https://example.com/care",
+   "leading": "icon",
+   "icon": "book-open",
+   "thumbId": null,
+   "highlight": false,
+   "animation": "none",
+   "newTab": false,
+   "schedule": {
+    "from": "",
+    "until": ""
+   }
+  },
+  {
+   "id": "ex-shopb6",
+   "visible": true,
+   "type": "faq",
+   "title": "Good to know",
+   "items": [
+    {
+     "id": "ex-shopi5",
+     "q": "How long does delivery take?",
+     "a": "Orders are packed within two working days. Delivery usually takes three to five days after that."
+    },
+    {
+     "id": "ex-shopi6",
+     "q": "Are the pieces dishwasher safe?",
+     "a": "Yes. Everything is glazed and fired for everyday use, including the dishwasher and microwave."
+    },
+    {
+     "id": "ex-shopi7",
+     "q": "Something arrived broken. What now?",
+     "a": "Send a photo within a week of delivery and a replacement goes out free of charge."
+    }
+   ]
+  },
+  {
+   "id": "ex-shopb7",
+   "visible": true,
+   "type": "contact",
+   "kind": "email",
+   "value": "studio@example.com",
+   "label": "Email the studio",
+   "message": "A question about my order"
+  },
+  {
+   "id": "ex-shopb8",
+   "visible": true,
+   "type": "social",
+   "style": "plain",
+   "size": "md",
+   "items": [
+    {
+     "id": "ex-shopi8",
+     "platform": "instagram",
+     "url": "https://instagram.com/example"
+    },
+    {
+     "id": "ex-shopi9",
+     "platform": "pinterest",
+     "url": "https://pinterest.com/example"
+    }
+   ]
+  },
+  {
+   "id": "ex-musicianb7",
+   "visible": true,
+   "type": "video",
+   "url": "https://vimeo.com/76979871",
+   "title": "Tidewater (live session)",
+   "posterId": null
+  },
+  {
+   "id": "ex-freelancerb5",
+   "visible": true,
+   "type": "vcard",
+   "label": "Save my contact",
+   "firstName": "Dara",
+   "lastName": "Whitfield",
+   "org": "Whitfield Studio",
+   "role": "Brand designer",
+   "phone": "+1 555 0142",
+   "email": "dara@example.com",
+   "website": "https://example.com",
+   "address": "",
+   "note": "Brand identities, packaging and websites."
+  },
+  {
+   "id": "ex-freelancerb1",
+   "visible": true,
+   "type": "text",
+   "text": "Booking projects from May. I take on two clients at a time, so every project gets my full attention.",
+   "align": "center",
+   "card": true
+  },
+  {
+   "id": "ex-restaurantb3",
+   "visible": true,
+   "type": "image",
+   "assetId": "re-1",
+   "alt": "A plate of pasta with tomatoes and basil on a green tablecloth",
+   "caption": "This week: pappardelle with slow-cooked ragù",
+   "url": "",
+   "ratio": "wide"
+  },
+  {
+   "id": "ex-restaurantb8",
+   "visible": true,
+   "type": "divider",
+   "style": "dots"
+  },
+  {
+   "id": "timed",
+   "visible": true,
+   "type": "link",
+   "title": "Sale",
+   "subtitle": "",
+   "url": "https://example.com/collections/autumn",
+   "leading": "icon",
+   "icon": "shopping-bag",
+   "thumbId": null,
+   "highlight": false,
+   "animation": "none",
+   "newTab": false,
+   "schedule": {
+    "from": "2020-01-01T00:00:00.000Z",
+    "until": "2020-02-01T00:00:00.000Z"
+   }
+  },
+  {
+   "id": "hidden",
+   "visible": false,
+   "type": "link",
+   "title": "Secret stock list",
+   "subtitle": "",
+   "url": "https://example.com/collections/autumn",
+   "leading": "icon",
+   "icon": "shopping-bag",
+   "thumbId": null,
+   "highlight": true,
+   "animation": "none",
+   "newTab": false,
+   "schedule": {
+    "from": "",
+    "until": ""
+   }
+  }
+ ],
+ "theme": {
+  "preset": "terracotta",
+  "background": {
+   "type": "gradient",
+   "color": "#f0d9c0",
+   "gradient": {
+    "kind": "linear",
+    "angle": 180,
+    "from": "#f3dfc9",
+    "via": null,
+    "to": "#e7c3a1"
+   },
+   "imageId": null,
+   "overlay": "#000000",
+   "overlayOpacity": 35,
+   "blur": 0
+  },
+  "colors": {
+   "text": "#43200f",
+   "accent": "#a8431c",
+   "buttonBg": "#a8431c",
+   "buttonText": "#fff4e8",
+   "shadow": "#43200f"
+  },
+  "button": {
+   "style": "fill",
+   "shape": "rounded"
+  },
+  "fonts": {
+   "heading": "dm-serif-display",
+   "body": "manrope",
+   "size": "md"
+  },
+  "spacing": {
+   "gap": 14,
+   "width": 560,
+   "padding": 24
+  },
+  "animation": {
+   "entrance": "rise",
+   "hover": "lift"
+  }
+ },
+ "settings": {
+  "title": "Kiln & Clay · handmade ceramics",
+  "description": "Shop small-batch mugs, bowls and vases from the Kiln & Clay studio.",
+  "url": "",
+  "faviconId": null,
+  "socialImageId": null,
+  "lang": "en",
+  "dir": "ltr",
+  "noindex": false,
+  "footer": ""
+ },
+ "assets": {
+  "sh-av": {
+   "id": "sh-av",
+   "mime": "image/svg+xml",
+   "dataUrl": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA0MDAgNDAwIiB3aWR0aD0iNDAwIiBoZWlnaHQ9IjQwMCI+PHJlY3Qgd2lkdGg9IjQwMCIgaGVpZ2h0PSI0MDAiIGZpbGw9IiNhODQzMWMiLz48cmVjdCB5PSIzMjgiIHdpZHRoPSI0MDAiIGhlaWdodD0iNzIiIGZpbGw9IiMwMDAiIG9wYWNpdHk9Ii4wOCIvPjxwYXRoIGQ9Ik0xNTAgMTIwaDEwMGMtNiAzNCA0NCA3MCA0NCAxMzAgMCA1MC00MCA4MC05NCA4MHMtOTQtMzAtOTQtODBjMC02MCA1MC05NiA0NC0xMzB6IiBmaWxsPSIjZmZmNGU4Ii8+PHBhdGggZD0iTTExMiAyMzJoMTc2djIySDExMnoiIGZpbGw9IiNmMGM5YTAiLz48L3N2Zz4=",
+   "width": 400,
+   "height": 400,
+   "name": "kiln-and-clay-mark"
+  },
+  "sh-1": {
+   "id": "sh-1",
+   "mime": "image/svg+xml",
+   "dataUrl": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA0MDAgNDAwIiB3aWR0aD0iNDAwIiBoZWlnaHQ9IjQwMCI+PHJlY3Qgd2lkdGg9IjQwMCIgaGVpZ2h0PSI0MDAiIGZpbGw9IiNlY2QzYjQiLz48cmVjdCB5PSIzMjgiIHdpZHRoPSI0MDAiIGhlaWdodD0iNzIiIGZpbGw9IiMwMDAiIG9wYWNpdHk9Ii4wOCIvPjxwYXRoIGQ9Ik0xMzAgMTUwaDE0MGwtMjIgMTcwYTEyIDEyIDAgMCAxLTEyIDEwaC03MmExMiAxMiAwIDAgMS0xMi0xMHoiIGZpbGw9IiNhODQzMWMiLz48cGF0aCBkPSJNMTM0IDE4NmgxMzJsLTMgMjJIMTM3eiIgZmlsbD0iIzQzMjAwZiIvPjxwYXRoIGQ9Ik0yNzAgMTgwYzQ0IDAgNDQgNzAgMCA3NiIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjYTg0MzFjIiBzdHJva2Utd2lkdGg9IjE2IiBzdHJva2UtbGluZWNhcD0icm91bmQiLz48L3N2Zz4=",
+   "width": 400,
+   "height": 400,
+   "name": "speckled-mug"
+  },
+  "sh-2": {
+   "id": "sh-2",
+   "mime": "image/svg+xml",
+   "dataUrl": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA0MDAgNDAwIiB3aWR0aD0iNDAwIiBoZWlnaHQ9IjQwMCI+PHJlY3Qgd2lkdGg9IjQwMCIgaGVpZ2h0PSI0MDAiIGZpbGw9IiNkOWUyZDAiLz48cmVjdCB5PSIzMjgiIHdpZHRoPSI0MDAiIGhlaWdodD0iNzIiIGZpbGw9IiMwMDAiIG9wYWNpdHk9Ii4wOCIvPjxwYXRoIGQ9Ik0xNTAgMTIwaDEwMGMtNiAzNCA0NCA3MCA0NCAxMzAgMCA1MC00MCA4MC05NCA4MHMtOTQtMzAtOTQtODBjMC02MCA1MC05NiA0NC0xMzB6IiBmaWxsPSIjNWQ3YTVhIi8+PHBhdGggZD0iTTExMiAyMzJoMTc2djIySDExMnoiIGZpbGw9IiNmM2VjZDgiLz48L3N2Zz4=",
+   "width": 400,
+   "height": 400,
+   "name": "sage-vase"
+  },
+  "sh-3": {
+   "id": "sh-3",
+   "mime": "image/svg+xml",
+   "dataUrl": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA0MDAgNDAwIiB3aWR0aD0iNDAwIiBoZWlnaHQ9IjQwMCI+PHJlY3Qgd2lkdGg9IjQwMCIgaGVpZ2h0PSI0MDAiIGZpbGw9IiNmM2RmYzkiLz48cmVjdCB5PSIzMjgiIHdpZHRoPSI0MDAiIGhlaWdodD0iNzIiIGZpbGw9IiMwMDAiIG9wYWNpdHk9Ii4wOCIvPjxlbGxpcHNlIGN4PSIyMDAiIGN5PSIyNzAiIHJ4PSIxMjAiIHJ5PSI1NiIgZmlsbD0iIzQzMjAwZiIvPjxlbGxpcHNlIGN4PSIyMDAiIGN5PSIyNTAiIHJ4PSIxMjAiIHJ5PSIzNiIgZmlsbD0iI2Q5OGE0ZSIvPjxlbGxpcHNlIGN4PSIyMDAiIGN5PSIyNTAiIHJ4PSI5NiIgcnk9IjI0IiBmaWxsPSIjZjNkZmM5IiBvcGFjaXR5PSIuNTUiLz48L3N2Zz4=",
+   "width": 400,
+   "height": 400,
+   "name": "serving-bowl"
+  },
+  "sh-4": {
+   "id": "sh-4",
+   "mime": "image/svg+xml",
+   "dataUrl": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA0MDAgNDAwIiB3aWR0aD0iNDAwIiBoZWlnaHQ9IjQwMCI+PHJlY3Qgd2lkdGg9IjQwMCIgaGVpZ2h0PSI0MDAiIGZpbGw9IiNlM2M5YzAiLz48cmVjdCB5PSIzMjgiIHdpZHRoPSI0MDAiIGhlaWdodD0iNzIiIGZpbGw9IiMwMDAiIG9wYWNpdHk9Ii4wOCIvPjxwYXRoIGQ9Ik0xMzAgMTUwaDE0MGwtMjIgMTcwYTEyIDEyIDAgMCAxLTEyIDEwaC03MmExMiAxMiAwIDAgMS0xMi0xMHoiIGZpbGw9IiNjMjY2NGEiLz48cGF0aCBkPSJNMTM0IDE4NmgxMzJsLTMgMjJIMTM3eiIgZmlsbD0iI2ZmZjRlOCIvPjxwYXRoIGQ9Ik0yNzAgMTgwYzQ0IDAgNDQgNzAgMCA3NiIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjYzI2NjRhIiBzdHJva2Utd2lkdGg9IjE2IiBzdHJva2UtbGluZWNhcD0icm91bmQiLz48L3N2Zz4=",
+   "width": 400,
+   "height": 400,
+   "name": "blush-mug"
+  },
+  "re-1": {
+   "id": "re-1",
+   "mime": "image/svg+xml",
+   "dataUrl": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA4MDAgNDUwIiB3aWR0aD0iODAwIiBoZWlnaHQ9IjQ1MCI+PHJlY3Qgd2lkdGg9IjgwMCIgaGVpZ2h0PSI0NTAiIGZpbGw9IiMyYzRhM2EiLz48Y2lyY2xlIGN4PSI0MDAiIGN5PSIyMjUiIHI9IjE3MCIgZmlsbD0iI2ZiZjZlYSIvPjxjaXJjbGUgY3g9IjQwMCIgY3k9IjIyNSIgcj0iMTI4IiBmaWxsPSIjZjFlOGQyIi8+PHBhdGggZD0iTTMyMCAyMzBjMC01MCA0MC04MCA4Ni03NnM3OCA0MCA3MCA4NC00NCA2Mi04OCA1OC02OC0yNi02OC02NnoiIGZpbGw9IiNkOWE0NDEiLz48Y2lyY2xlIGN4PSIzNzIiIGN5PSIyMTAiIHI9IjE2IiBmaWxsPSIjYjIzYTJhIi8+PGNpcmNsZSBjeD0iNDI2IiBjeT0iMjQ2IiByPSIxNCIgZmlsbD0iI2IyM2EyYSIvPjxjaXJjbGUgY3g9IjQyMCIgY3k9IjE5NiIgcj0iMTAiIGZpbGw9IiM0ZjdhM2EiLz48Y2lyY2xlIGN4PSIzODQiIGN5PSIyNTYiIHI9IjkiIGZpbGw9IiM0ZjdhM2EiLz48cmVjdCB4PSI2NDAiIHk9IjkwIiB3aWR0aD0iMTIiIGhlaWdodD0iMjcwIiByeD0iNiIgZmlsbD0iI2M5YzJiMiIvPjxyZWN0IHg9IjE0MCIgeT0iOTAiIHdpZHRoPSIxMiIgaGVpZ2h0PSIyNzAiIHJ4PSI2IiBmaWxsPSIjYzljMmIyIi8+PHBhdGggZD0iTTEyOCA5MHY3MGExOCAxOCAwIDAgMCAzNiAwVjkwIiBmaWxsPSJub25lIiBzdHJva2U9IiNjOWMyYjIiIHN0cm9rZS13aWR0aD0iOCIvPjwvc3ZnPg==",
+   "width": 800,
+   "height": 450,
+   "name": "pasta-plate"
+  }
+ }
+}

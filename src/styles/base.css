@@ -1,0 +1,436 @@
+/*
+  A sheet of stickers: flat candy colours, white edges where the knife went round, and a thin shadow
+  where a sticker touches the table. No outlines in black, no soft grey cards.
+*/
+:root {
+  color-scheme: light;
+  --bubblegum: #ffc4dc;
+  --plum: #3a0f2b;
+  --magenta: #c2105f;
+  --lime: #cdef45;
+  --sky: #8fd3ff;
+
+  --ground: var(--bubblegum);
+  --ink: var(--plum);
+  --muted: #6b3454;
+  --paper: #ffffff;
+  --paper-2: #ffe9f2;
+  /* Hairlines on paper, and the edge of a field or a switch. */
+  --line: #f1cadb;
+  --edge: #9d5f7c;
+  --accent: var(--magenta);
+  --on-accent: #ffffff;
+  /* Large text in colour on the ground. */
+  --bright: #b30d56;
+  --cut: #ffffff;
+  --contact: 58 15 43;
+  --focus: var(--plum);
+  --alarm: #a5122f;
+  --good: #1c6a3a;
+  /* The phone that wears it all. */
+  --case: var(--plum);
+  --case-edge: #6a2b52;
+
+  --side: clamp(16px, 4vw, 60px);
+  --type: var(--font-rethink), "Loadout Script", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+  --fat: var(--font-bagel), var(--font-bagel-ext), "Loadout Script", ui-rounded, "Arial Rounded MT Bold", system-ui, "Segoe UI", Roboto, Arial, sans-serif;
+
+  --k-paper: var(--paper);
+  --k-ink: var(--ink);
+  --k-muted: var(--muted);
+  --k-line: var(--line);
+  --k-accent: var(--accent);
+  --k-on-accent: var(--on-accent);
+  --k-radius: 22px;
+  --k-font: var(--type);
+  --k-display: var(--fat);
+}
+.dark {
+  color-scheme: dark;
+  --ground: #2a0b20;
+  --ink: var(--bubblegum);
+  --muted: #dd9dbc;
+  --paper: #3f1732;
+  --paper-2: #532242;
+  --line: #63304f;
+  --edge: #b97a9b;
+  --accent: #ff6aa9;
+  --on-accent: #2a0b20;
+  --bright: #ff8abb;
+  --contact: 12 2 9;
+  --focus: var(--lime);
+  --alarm: #ffa6b6;
+  --good: #b9e86a;
+  --case: var(--bubblegum);
+  --case-edge: #ffe0ec;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+* {
+  margin: 0;
+}
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+  background: var(--ground);
+}
+body {
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  background: var(--ground);
+  color: var(--ink);
+  font-family: var(--type);
+  font-size: 17px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+button {
+  touch-action: manipulation;
+}
+canvas,
+img,
+svg {
+  display: block;
+}
+fieldset {
+  min-width: 0;
+  padding: 0;
+  border: 0;
+}
+legend {
+  padding: 0;
+}
+ul,
+ol {
+  padding: 0;
+  list-style: none;
+}
+/* The fat face has one weight. Alphabets it does not know fall back to a bold one. */
+h1,
+h2,
+.fat {
+  font-family: var(--fat);
+  font-weight: 800;
+  font-synthesis: none;
+  letter-spacing: -0.012em;
+  text-wrap: balance;
+}
+[lang="vi"] :is(h1, h2, .fat):not([translate="no"]) {
+  font-family: var(--type);
+}
+h2 {
+  font-size: clamp(36px, 5vw, 74px);
+  line-height: 1;
+}
+h3 {
+  font-size: 18px;
+  font-weight: 750;
+  line-height: 1.3;
+  text-wrap: balance;
+}
+p {
+  text-wrap: pretty;
+}
+a {
+  color: inherit;
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 0.22em;
+}
+a:hover {
+  text-decoration-thickness: 3px;
+}
+:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+::selection {
+  background: var(--plum);
+  color: #ffffff;
+}
+.dark ::selection {
+  background: var(--lime);
+  color: var(--plum);
+}
+[hidden] {
+  display: none !important;
+}
+
+.unseen {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+.skip {
+  position: fixed;
+  z-index: 60;
+  top: 8px;
+  inset-inline-start: 8px;
+  padding: 12px 18px;
+  border-radius: 14px;
+  background: var(--plum);
+  color: #ffffff;
+  transform: translateY(-80px);
+}
+.skip:focus {
+  transform: none;
+}
+.quiet {
+  color: var(--muted);
+}
+
+/* Buttons. The main one is a sticker with its white edge; the others are bits of the backing paper. */
+.btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  min-height: 44px;
+  padding: 8px 18px;
+  border: 0;
+  border-radius: 15px;
+  background: var(--paper);
+  color: var(--ink);
+  font-weight: 650;
+  line-height: 1.2;
+  text-align: center;
+  text-wrap: balance;
+  text-decoration: none;
+  cursor: pointer;
+  transition:
+    background-color 0.14s,
+    box-shadow 0.14s,
+    transform 0.14s;
+}
+.btn:hover {
+  background: var(--paper-2);
+}
+.btn svg {
+  flex: none;
+}
+.btn-main {
+  min-height: 56px;
+  padding: 8px 24px;
+  border: 4px solid var(--cut);
+  border-radius: 20px;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-size: 18px;
+  font-weight: 750;
+  box-shadow: 0 1px 2px rgb(var(--contact) / 0.45);
+}
+.btn-main:hover {
+  background: var(--accent);
+  box-shadow: 0 5px 8px -2px rgb(var(--contact) / 0.4);
+  transform: rotate(-1.2deg);
+}
+.btn-main:active {
+  box-shadow: 0 1px 2px rgb(var(--contact) / 0.45);
+  transform: none;
+}
+.btn:disabled,
+.btn[aria-disabled="true"] {
+  cursor: not-allowed;
+  opacity: 0.6;
+  transform: none;
+}
+.btn-small {
+  min-height: 38px;
+  padding: 6px 14px;
+  border-radius: 12px;
+  font-size: 15px;
+}
+.text-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 32px;
+  padding: 4px 0;
+  border: 0;
+  background: none;
+  font-weight: 650;
+  text-align: start;
+  text-decoration: underline;
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 0.22em;
+  cursor: pointer;
+}
+.text-button:hover {
+  text-decoration-thickness: 3px;
+}
+.text-button:disabled {
+  opacity: 0.6;
+  text-decoration: none;
+  cursor: not-allowed;
+}
+.icon-button {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 42px;
+  height: 42px;
+  padding: 0;
+  border: 0;
+  border-radius: 14px;
+  background: transparent;
+  cursor: pointer;
+}
+.icon-button:hover {
+  background: color-mix(in srgb, currentColor 11%, transparent);
+}
+.icon-button:disabled,
+.icon-button[aria-disabled="true"] {
+  opacity: 0.42;
+  cursor: not-allowed;
+}
+
+.flyout {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  padding: 8px;
+  min-width: 200px;
+  max-width: calc(100vw - 16px);
+  overflow: auto;
+  border: 0;
+  border-radius: 20px;
+  background: var(--paper);
+  color: var(--ink);
+  font-size: 16px;
+  line-height: 1.4;
+  box-shadow: 0 10px 34px -6px rgb(var(--contact) / 0.45);
+}
+.choice {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 14px;
+  border: 0;
+  border-radius: 13px;
+  background: none;
+  text-align: start;
+  text-decoration: none;
+  cursor: pointer;
+}
+.choice:hover {
+  background: var(--paper-2);
+}
+.choice:has(:focus-visible) {
+  outline: 3px solid var(--focus);
+  outline-offset: -3px;
+}
+.choice:has(:checked),
+.choice[aria-current="page"] {
+  background: var(--plum);
+  color: #ffffff;
+}
+.dark .choice:has(:checked),
+.dark .choice[aria-current="page"] {
+  background: var(--bubblegum);
+  color: var(--plum);
+}
+.choice:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+/* Fields */
+.field {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+}
+.field > span:first-child,
+.legend {
+  font-size: 15px;
+  font-weight: 650;
+  line-height: 1.35;
+}
+.input {
+  width: 100%;
+  min-width: 0;
+  min-height: 42px;
+  padding: 8px 12px;
+  border: 1.5px solid var(--edge);
+  border-radius: 12px;
+  background: var(--paper);
+  line-height: 1.4;
+}
+.input::placeholder {
+  color: var(--muted);
+  opacity: 1;
+}
+.input:focus-visible {
+  outline-offset: 0;
+}
+.input[aria-invalid="true"] {
+  border-color: var(--alarm);
+  border-width: 2px;
+}
+textarea.input {
+  resize: vertical;
+  min-height: 76px;
+}
+select.input {
+  padding-inline-end: 34px;
+  appearance: none;
+  background-image: linear-gradient(45deg, transparent 50%, currentColor 50.5%), linear-gradient(-45deg, transparent 50%, currentColor 50.5%);
+  background-position:
+    right 18px center,
+    right 12px center;
+  background-size: 6px 6px;
+  background-repeat: no-repeat;
+  text-overflow: ellipsis;
+}
+[dir="rtl"] select.input {
+  background-position:
+    left 12px center,
+    left 18px center;
+}
+.note {
+  font-size: 15px;
+  line-height: 1.4;
+  color: var(--muted);
+}
+.note-bad {
+  color: var(--alarm);
+  font-weight: 600;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+@media (forced-colors: active) {
+  .btn,
+  .input {
+    border: 1px solid;
+  }
+}

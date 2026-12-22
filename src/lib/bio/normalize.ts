@@ -1,10 +1,13 @@
-import { cleanHex } from "./color";
+import { DEFAULT_CAMPAIGN } from "./campaign";
+import { cleanHex, isHex } from "./color";
 import { createBlock, DEFAULT_PROFILE, DEFAULT_SETTINGS, uid } from "./defaults";
 import { isFontId } from "./fonts";
 import { isIcon, isPlatform } from "./icons";
-import { DEFAULT_THEME } from "./themes";
-import { DOC_VERSION } from "./types";
-import type { Asset, Background, Block, PageDoc, PageSettings, Profile, Theme } from "./types";
+import { PATTERNS } from "./patterns";
+import { isArt, WORD_MAX } from "./stickers";
+import { cloneTheme, DEFAULT_THEME } from "./themes";
+import { AVATAR_SHAPES, BUTTON_SHAPES, BUTTON_STYLES, DOC_VERSION } from "./types";
+import type { Asset, Background, Block, Campaign, PageDoc, PageSettings, Profile, Sticker, Theme } from "./types";
 
 /**
  * Rebuilds a document from untrusted data (a JSON import, or whatever is in browser storage).
@@ -70,7 +73,7 @@ function profile(v: unknown, has: (id: unknown) => string | null): Profile {
   const p = obj(v);
   return {
     avatarId: has(p.avatarId),
-    avatarShape: oneOf(p.avatarShape, ["circle", "rounded", "square", "blob"] as const, DEFAULT_PROFILE.avatarShape),
+    avatarShape: oneOf(p.avatarShape, AVATAR_SHAPES, DEFAULT_PROFILE.avatarShape),
     avatarSize: Math.round(num(p.avatarSize, DEFAULT_PROFILE.avatarSize, 56, 160)),
     avatarRing: bool(p.avatarRing, true),
     name: str(p.name, "", 80),
@@ -83,13 +86,19 @@ function profile(v: unknown, has: (id: unknown) => string | null): Profile {
 function background(v: unknown, has: (id: unknown) => string | null): Background {
   const b = obj(v);
   const g = obj(b.gradient);
+  const p = obj(b.pattern);
   const d = DEFAULT_THEME.background;
   const imageId = has(b.imageId);
-  let type = oneOf(b.type, ["color", "gradient", "image"] as const, d.type);
+  let type = oneOf(b.type, ["color", "gradient", "pattern", "image"] as const, "color");
   if (type === "image" && !imageId) type = "color";
   return {
     type,
     color: cleanHex(b.color, d.color),
+    pattern: {
+      kind: oneOf(p.kind, PATTERNS, d.pattern.kind),
+      ink: cleanHex(p.ink, d.pattern.ink),
+      size: Math.round(num(p.size, d.pattern.size, 12, 160)),
+    },
     gradient: {
       kind: oneOf(g.kind, ["linear", "radial"] as const, "linear"),
       angle: Math.round(num(g.angle, d.gradient.angle, 0, 360)),
@@ -101,10 +110,12 @@ function background(v: unknown, has: (id: unknown) => string | null): Background
     overlay: cleanHex(b.overlay, d.overlay),
     overlayOpacity: Math.round(num(b.overlayOpacity, d.overlayOpacity, 0, 100)),
     blur: Math.round(num(b.blur, 0, 0, 24)),
+    sheet: bool(b.sheet),
   };
 }
 
 function theme(v: unknown, has: (id: unknown) => string | null): Theme {
+  if (!isObj(v)) return cloneTheme(DEFAULT_THEME);
   const t = obj(v);
   const c = obj(t.colors);
   const b = obj(t.button);
@@ -123,13 +134,15 @@ function theme(v: unknown, has: (id: unknown) => string | null): Theme {
       shadow: cleanHex(c.shadow, d.colors.shadow),
     },
     button: {
-      style: oneOf(b.style, ["fill", "outline", "soft", "shadow"] as const, d.button.style),
-      shape: oneOf(b.shape, ["pill", "rounded", "square"] as const, d.button.shape),
+      style: oneOf(b.style, BUTTON_STYLES, d.button.style),
+      shape: oneOf(b.shape, BUTTON_SHAPES, d.button.shape),
     },
     fonts: {
       heading: isFontId(f.heading) ? f.heading : d.fonts.heading,
       body: isFontId(f.body) ? f.body : d.fonts.body,
       size: oneOf(f.size, ["sm", "md", "lg"] as const, "md"),
+      // Version 1 always set the name in 1.6 sizes of the running text.
+      scale: Math.round(num(f.scale, 1.6, 1.2, 5) * 100) / 100,
     },
     spacing: {
       gap: Math.round(num(s.gap, d.spacing.gap, 6, 32)),
@@ -140,6 +153,39 @@ function theme(v: unknown, has: (id: unknown) => string | null): Theme {
       entrance: oneOf(a.entrance, ["none", "fade", "rise", "pop"] as const, d.animation.entrance),
       hover: oneOf(a.hover, ["none", "lift", "grow", "tilt"] as const, d.animation.hover),
     },
+  };
+}
+
+function campaign(v: unknown): Campaign {
+  const c = obj(v);
+  const d = DEFAULT_CAMPAIGN;
+  return { on: bool(c.on), source: str(c.source, d.source, 60), medium: str(c.medium, d.medium, 60), name: str(c.name, "", 60), each: bool(c.each, d.each) };
+}
+
+/** `parts` are the places a sticker can be on. One without a drawing, a picture or a place is dropped. */
+function sticker(v: unknown, parts: ReadonlySet<string>, has: (id: unknown) => string | null): Sticker | null {
+  const s = obj(v);
+  const art = isArt(s.art) ? s.art : null;
+  const assetId = art ? null : has(s.assetId);
+  const on = typeof s.on === "string" && parts.has(s.on) ? s.on : "";
+  if ((!art && !assetId) || !on) return null;
+  return {
+    id: id(s.id, "st"),
+    art,
+    assetId,
+    on,
+    h: oneOf(s.h, [0, 0.5, 1] as const, 0.5),
+    v: oneOf(s.v, [0, 0.5, 1] as const, 0),
+    x: Math.round(num(s.x, 0, -1500, 1500)),
+    y: Math.round(num(s.y, 0, -4000, 4000)),
+    size: Math.round(num(s.size, 72, 16, 480)),
+    turn: Math.round(num(s.turn, 0, -180, 180)),
+    flip: bool(s.flip),
+    behind: bool(s.behind),
+    colour: isHex(s.colour) ? cleanHex(s.colour, "") : "",
+    second: isHex(s.second) ? cleanHex(s.second, "") : "",
+    text: str(s.text, "", WORD_MAX).replace(/\s+/g, " "),
+    bare: bool(s.bare),
   };
 }
 
@@ -156,6 +202,7 @@ function settings(v: unknown, has: (id: unknown) => string | null): PageSettings
     dir: oneOf(s.dir, ["ltr", "rtl"] as const, "ltr"),
     noindex: bool(s.noindex, false),
     footer: str(s.footer, "", 160),
+    campaign: campaign(s.campaign),
   };
 }
 
@@ -275,7 +322,7 @@ function block(v: unknown, has: (id: unknown) => string | null): Block | null {
 }
 
 /** Collects every asset ID a document refers to. */
-export function usedAssetIds(doc: Pick<PageDoc, "profile" | "blocks" | "theme" | "settings">): Set<string> {
+export function usedAssetIds(doc: Pick<PageDoc, "profile" | "blocks" | "stickers" | "theme" | "settings">): Set<string> {
   const ids = new Set<string>();
   const add = (v: string | null) => v && ids.add(v);
   add(doc.profile.avatarId);
@@ -288,8 +335,12 @@ export function usedAssetIds(doc: Pick<PageDoc, "profile" | "blocks" | "theme" |
     else if (b.type === "grid") b.items.forEach((i) => add(i.assetId));
     else if (b.type === "video") add(b.posterId);
   }
+  for (const one of doc.stickers) add(one.assetId);
   return ids;
 }
+
+/** More than anybody needs, and few enough that every phone can draw them. */
+export const MAX_STICKERS = 60;
 
 export class DocError extends Error {}
 
@@ -318,6 +369,17 @@ export function normalizeDoc(input: unknown, opts: { newId?: boolean } = {}): Pa
     blocks.push(b);
   }
 
+  const parts = new Set(["profile", ...seen]);
+  const stickers: Sticker[] = [];
+  const taken = new Set<string>();
+  for (const raw of arr(input.stickers).slice(0, MAX_STICKERS)) {
+    const one = sticker(raw, parts, has);
+    if (!one) continue;
+    if (taken.has(one.id)) one.id = uid("st");
+    taken.add(one.id);
+    stickers.push(one);
+  }
+
   const now = Date.now();
   const doc: PageDoc = {
     version: DOC_VERSION,
@@ -327,6 +389,7 @@ export function normalizeDoc(input: unknown, opts: { newId?: boolean } = {}): Pa
     updatedAt: num(input.updatedAt, now, 0, 8.64e15),
     profile: profile(input.profile, has),
     blocks,
+    stickers,
     theme: theme(input.theme, has),
     settings: settings(input.settings, has),
     assets,

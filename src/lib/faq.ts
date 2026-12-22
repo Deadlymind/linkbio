@@ -12,8 +12,20 @@ export const faqs: { q: string; a: string }[] = [
     a: "Anywhere that serves static files: GitHub Pages, Netlify, Cloudflare Pages, Vercel, an S3 bucket, or the web space that came with your domain. The README in the ZIP walks through the common options.",
   },
   {
+    q: "What does the Remix button do?",
+    a: "It gives the page a new look at a press: type, colours, shapes and background, chosen to go together. Every text is measured and moved until it stands out clearly. Lock the parts you want to keep, take a step back with Undo, or pick an earlier look from the strip below the button.",
+  },
+  {
+    q: "Can I use stickers of my own?",
+    a: "Yes. Besides the drawn set you can stick any picture on the page, in front of the texts or behind them. Pictures with a transparent background get a white edge like the others. A sticker holds on to the block it was stuck to, so it stays in place on wide and narrow screens.",
+  },
+  {
     q: "Does the exported page track my visitors?",
     a: "No. The page makes no requests to other websites: no analytics, no cookies, no font service and no embedded scripts. A Content-Security-Policy tag in the file blocks everything the page does not need. If you add a video, the player is only loaded after a visitor presses play.",
+  },
+  {
+    q: "What are campaign tags?",
+    a: "Words at the end of an address, such as utm_source, that tell the statistics of the linked site where a visitor came from. They are off until you switch them on. Your page counts nothing itself, and the tags name the page, never the person.",
   },
   {
     q: "Does the page need JavaScript?",
@@ -21,7 +33,7 @@ export const faqs: { q: string; a: string }[] = [
   },
   {
     q: "Where is my work saved?",
-    a: "In your browser's own storage (IndexedDB) on this device. It is saved automatically as you type and is never uploaded. To move a page to another device or keep a backup, use Pages, then Export JSON, and import that file on the other side.",
+    a: "In your browser's own storage (IndexedDB) on this device. It is saved by itself as you work and is never uploaded. To move a page to another device or to keep a backup, open Pages, download the backup file, and open it on the other side.",
   },
   {
     q: "Are my photos uploaded anywhere?",
@@ -41,7 +53,7 @@ export const faqs: { q: string; a: string }[] = [
   },
   {
     q: "Can I use right-to-left languages?",
-    a: "Yes. Set the page language and direction in Settings. The layout uses logical CSS properties, so it mirrors correctly for Arabic, Hebrew, Persian and Urdu. The bundled fonts cover Latin letters; choose a system font so the device's own font is used for other scripts.",
+    a: "Yes. Set the language and the direction of the page under Page. The layout uses logical CSS properties, so it mirrors correctly for Arabic, Hebrew, Persian and Urdu. The bundled fonts cover Latin letters; for other scripts the visitor's device adds its own font.",
   },
   {
     q: "What does the QR code contain?",

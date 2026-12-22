@@ -67,7 +67,7 @@ function shapes(name: string): string {
   return node
     .map(([tag, attrs]) => {
       const a = Object.entries(attrs)
-        .filter(([, v]) => v !== undefined)
+        .filter(([k, v]) => v !== undefined && k !== "key")
         .map(([k, v]) => ` ${k}="${escAttr(v as string | number)}"`)
         .join("");
       return `<${tag}${a}/>`;

@@ -1,0 +1,162 @@
+import { describe, expect, it } from "vitest";
+import { buttonContrast, repaired, textContrast } from "./checks";
+import { contrast, fixContrast, lowest, mix, readableOn } from "./color";
+import { backgroundSamples, buttonFill, buttonSurfaces, mutedText, readableAlternative } from "./look";
+import { fromLch, toLch } from "./oklch";
+import { PATTERNS, patternCss, patternPicture, patternSurfaces } from "./patterns";
+import { type Look, remix, surprise } from "./remix";
+import { STICKERS, stickerSvg, wordSize, wordWidth } from "./stickers";
+import { cloneTheme, DEFAULT_THEME, sameLook, THEMES, wear } from "./themes";
+import type { Theme } from "./types";
+
+/** Every text of a look with the lowest contrast it has anywhere. */
+function texts(theme: Theme): Record<string, number> {
+  const quiet = mutedText(theme);
+  const alpha = Number(/,([\d.]+)\)$/.exec(quiet)?.[1] ?? 1);
+  return {
+    text: lowest(theme.colors.text, backgroundSamples(theme)),
+    quiet: Math.min(...backgroundSamples(theme).map((one) => contrast(quiet.startsWith("#") ? quiet : mix(one, theme.colors.text, alpha), one))),
+    button: lowest(theme.colors.buttonText, buttonSurfaces(theme)),
+    highlight: contrast(readableOn(theme.colors.accent), theme.colors.accent),
+  };
+}
+const worst = (theme: Theme) => Math.min(...Object.values(texts(theme)));
+const start: Look = { theme: DEFAULT_THEME, avatarShape: "circle" };
+
+describe("the twelve themes", () => {
+  it.each(THEMES.map((one) => [one.name, one.theme] as const))("%s can be read", (_, theme) => {
+    for (const [what, ratio] of Object.entries(texts(theme))) expect(ratio, what).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it("are twelve different ones", () => {
+    expect(THEMES).toHaveLength(12);
+    expect(new Set(THEMES.map((one) => one.theme.fonts.heading)).size).toBe(12);
+    for (const one of THEMES) for (const other of THEMES) expect(sameLook(one.theme, other.theme)).toBe(one === other);
+  });
+
+  it("change the look, not the width and not the picture that was chosen", () => {
+    const mine = { ...cloneTheme(DEFAULT_THEME), spacing: { ...DEFAULT_THEME.spacing, width: 700 } };
+    mine.background.imageId = "photo";
+    const next = wear(mine, THEMES[3].theme);
+    expect(next.spacing.width).toBe(700);
+    expect(next.background.imageId).toBe("photo");
+    expect(sameLook(next, THEMES[3].theme)).toBe(true);
+    // The theme itself must not change with the page that wears it.
+    next.background.gradient.from = "#000000";
+    expect(THEMES[3].theme.background.gradient.from).not.toBe("#000000");
+  });
+});
+
+describe("remix", () => {
+  it("can be read, two thousand times in a row", () => {
+    for (let seed = 0; seed < 2000; seed++) {
+      const { theme } = remix(seed * 2654435761, start);
+      if (worst(theme) < 4.5) throw new Error(`Seed ${seed}: ${JSON.stringify(texts(theme))} ${JSON.stringify(theme)}`);
+    }
+  });
+
+  it("gives the same look for the same number, and many different ones otherwise", () => {
+    expect(remix(42, start)).toEqual(remix(42, start));
+    const looks = Array.from({ length: 200 }, (_, seed) => remix(seed, start));
+    expect(new Set(looks.map((one) => one.theme.fonts.heading)).size).toBeGreaterThan(10);
+    expect(new Set(looks.map((one) => one.theme.button.shape)).size).toBe(6);
+    expect(new Set(looks.map((one) => one.theme.button.style)).size).toBe(5);
+    expect(new Set(looks.map((one) => one.theme.background.color)).size).toBeGreaterThan(180);
+  });
+
+  it("leaves alone what is locked, and is readable then too", () => {
+    const mine: Look = { theme: cloneTheme(THEMES[5].theme), avatarShape: "arch" };
+    for (let seed = 0; seed < 300; seed++) {
+      expect(remix(seed, mine, { type: true }).theme.fonts).toEqual(mine.theme.fonts);
+      const shapes = remix(seed, mine, { shapes: true });
+      expect(shapes.theme.button).toEqual(mine.theme.button);
+      expect(shapes.avatarShape).toBe("arch");
+      const back = remix(seed, mine, { background: true }).theme;
+      expect(back.background).toMatchObject({ type: "pattern", color: "#f7fbff", pattern: { kind: "lines" } });
+      expect(worst(back)).toBeGreaterThanOrEqual(4.5);
+      const colours = remix(seed, mine, { colours: true }).theme;
+      expect(colours.colors.accent).toBe(mine.theme.colors.accent);
+      expect(worst(colours)).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+
+  it("never hands back what one could take for the look before", () => {
+    let look = start;
+    for (let seed = 1; seed < 100; seed++) {
+      const next = surprise(seed * 97, look);
+      expect(next.theme.fonts.heading === look.theme.fonts.heading && next.theme.background.color === look.theme.background.color).toBe(false);
+      look = next;
+    }
+  });
+});
+
+describe("contrast", () => {
+  it("finds a colour for every surface, or says that there is none", () => {
+    for (let grey = 0; grey <= 255; grey += 5) {
+      const surface = `#${grey.toString(16).padStart(2, "0").repeat(3)}`;
+      expect(contrast(readableOn(surface), surface)).toBeGreaterThanOrEqual(4.5);
+      expect(contrast(fixContrast(surface, surface), surface)).toBeGreaterThanOrEqual(4.5);
+    }
+    expect(readableAlternative("#888888", ["#000000", "#ffffff"])).toBeNull();
+    expect(readableAlternative("#111111", ["#ffffff"])).toBe("#111111");
+  });
+
+  it("looks between the ends of a gradient and at the lines of a pattern", () => {
+    const theme = cloneTheme(DEFAULT_THEME);
+    theme.background = { ...theme.background, type: "gradient", gradient: { kind: "linear", angle: 90, from: "#ffffff", via: null, to: "#000000" } };
+    expect(textContrast(theme).pass).toBe(false);
+    expect(textContrast(theme).suggestion).toBeNull();
+    // No text colour helps there, so the repair moves the background too.
+    expect(textContrast(repaired(theme, "text")).pass).toBe(true);
+    const striped = { ...theme, background: { ...theme.background, type: "pattern" as const, color: "#ffffff", pattern: { kind: "stripes" as const, ink: "#3a0f2b", size: 40 } } };
+    expect(textContrast(striped).pass).toBe(false);
+    expect(textContrast({ ...striped, background: { ...striped.background, sheet: true } }).pass).toBe(true);
+  });
+
+  it("repairs a button without touching the rest", () => {
+    const theme = cloneTheme(DEFAULT_THEME);
+    theme.colors.buttonText = "#dddddd";
+    expect(buttonContrast(theme).pass).toBe(false);
+    const after = repaired(theme, "button");
+    expect(buttonContrast(after).pass).toBe(true);
+    expect({ ...after.colors, buttonText: "" }).toEqual({ ...theme.colors, buttonText: "" });
+  });
+
+  it("fills hollow buttons on a pattern, so that nothing runs through their labels", () => {
+    const on = (type: Theme["background"]["type"]): Theme => ({ ...DEFAULT_THEME, background: { ...DEFAULT_THEME.background, type }, button: { style: "outline", shape: "pill" } });
+    expect(buttonFill(on("pattern"))).toBe(DEFAULT_THEME.background.color);
+    expect(buttonFill(on("gradient"))).toBeNull();
+  });
+
+  it("goes to lightness, chroma and hue and back", () => {
+    for (const hex of ["#c2105f", "#cdef45", "#8fd3ff", "#3a0f2b", "#ffffff", "#000000"]) expect(fromLch(toLch(hex))).toBe(hex);
+    // Out of what a screen can show: the hue stays, the chroma gives way.
+    expect(Math.abs(toLch(fromLch([0.6, 0.4, 150]))[2] - 150)).toBeLessThan(3);
+  });
+});
+
+describe("patterns and stickers", () => {
+  it("draws every pattern without asking anybody for a file", () => {
+    for (const kind of PATTERNS) {
+      expect(patternCss(kind, "#ffffff", "#8fd3ff", 40)).not.toMatch(/https?:(?!\/\/www\.w3\.org)/);
+      expect(patternPicture(kind, "#ffffff", "#8fd3ff", 40, 100, 100)).toMatch(/^<svg/);
+      expect(patternSurfaces(kind, "#ffffff", "#8fd3ff")).toContain("#ffffff");
+    }
+  });
+
+  it("draws every sticker as clean SVG with one name of its own", () => {
+    expect(new Set(STICKERS.map((art) => art.id)).size).toBe(STICKERS.length);
+    for (const art of STICKERS) {
+      const svg = stickerSvg(art, { colour: "#112233" });
+      expect(svg, art.id).toMatch(/^<svg [^>]*>.*<\/svg>$/);
+      expect(svg, art.id).not.toMatch(/NaN|undefined|\sid=|url\(/);
+      expect(svg.includes("#fff")).toBe(art.group !== "shapes" || svg.includes("#ffffff"));
+    }
+  });
+
+  it("writes any word so that it fits, and never as code", () => {
+    const burst = STICKERS.find((art) => art.id === "burst")!;
+    for (const text of ["I", "New", "Ausverkauft", "WWWWWWWWWWWWWWWW", "新しいステッカーです"]) expect(wordSize(burst, text) * wordWidth(text)).toBeLessThanOrEqual(burst.word!.width + 1);
+    expect(stickerSvg(burst, { text: "<b>&" })).toContain("&lt;b&gt;&amp;");
+  });
+});

@@ -1,4 +1,5 @@
 import { plural, t } from "@/i18n";
+import { DEFAULT_CAMPAIGN } from "./campaign";
 import { starterDoc } from "./starter";
 import { cloneTheme, DEFAULT_THEME } from "./themes";
 import { DOC_VERSION } from "./types";
@@ -32,6 +33,7 @@ export const DEFAULT_SETTINGS: PageSettings = {
   dir: "ltr",
   noindex: false,
   footer: "",
+  campaign: DEFAULT_CAMPAIGN,
 };
 
 export const BLOCK_INFO: Record<BlockType, { label: string; hint: string; icon: string }> = {
@@ -98,6 +100,7 @@ export function createDoc(name = "Untitled page"): PageDoc {
       { ...createBlock("link"), title: "Latest project", url: "https://example.com/project" } as Block,
       createBlock("social"),
     ],
+    stickers: [],
     theme: cloneTheme(DEFAULT_THEME),
     settings: { ...DEFAULT_SETTINGS },
     assets: {},

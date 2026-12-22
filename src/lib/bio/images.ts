@@ -6,7 +6,7 @@ import type { Asset } from "./types";
  * it to a sensible size and drops metadata such as location. Nothing is uploaded anywhere.
  */
 
-export type ImageRole = "avatar" | "thumb" | "content" | "background" | "favicon" | "social" | "poster";
+export type ImageRole = "avatar" | "thumb" | "content" | "background" | "favicon" | "social" | "poster" | "sticker";
 
 const LIMITS: Record<ImageRole, { max: number; quality: number }> = {
   avatar: { max: 512, quality: 0.88 },
@@ -16,6 +16,7 @@ const LIMITS: Record<ImageRole, { max: number; quality: number }> = {
   background: { max: 1920, quality: 0.8 },
   favicon: { max: 128, quality: 1 },
   social: { max: 1200, quality: 0.86 },
+  sticker: { max: 480, quality: 0.88 },
 };
 
 export const ACCEPT = "image/png,image/jpeg,image/webp,image/gif,image/svg+xml,image/avif";
@@ -43,8 +44,8 @@ function readAsDataUrl(file: Blob): Promise<string> {
 
 function hasAlpha(ctx: CanvasRenderingContext2D, w: number, h: number): boolean {
   const data = ctx.getImageData(0, 0, w, h).data;
-  // Sampling every 4th pixel is plenty to spot transparency.
-  for (let i = 3; i < data.length; i += 16) if (data[i] < 250) return true;
+  // Every pixel: a thin see-through line would turn black in a JPEG.
+  for (let i = 3; i < data.length; i += 4) if (data[i] < 250) return true;
   return false;
 }
 
@@ -92,7 +93,8 @@ export function encodeImage(
     const flat = document.createElement("canvas");
     flat.width = w;
     flat.height = h;
-    const fctx = flat.getContext("2d")!;
+    const fctx = flat.getContext("2d");
+    if (!fctx) throw new ImageError("Your browser could not process this image.");
     fctx.fillStyle = "#ffffff";
     fctx.fillRect(0, 0, w, h);
     fctx.drawImage(canvas, 0, 0);

@@ -1,0 +1,227 @@
+import { describe, expect, it } from "vitest";
+import v1 from "./fixtures/page-v1.json";
+import { DEFAULT_CAMPAIGN } from "./campaign";
+import { reviewDoc } from "./checks";
+import { createBlock, createDoc } from "./defaults";
+import { EXAMPLES, getExample } from "./examples";
+import { requests } from "./measure";
+import { MAX_STICKERS, normalizeDoc, usedAssetIds } from "./normalize";
+import { type RenderOptions, renderPage } from "./render";
+import type { Block, PageDoc, Sticker } from "./types";
+
+const options: RenderOptions = { mode: "export", assetUrl: (asset) => asset.dataUrl, fontUrl: () => "data:font/woff2;base64,AAAA", vcardHref: () => "data:text/vcard,x", now: Date.parse("2027-03-01") };
+const render = (doc: PageDoc, more: Partial<RenderOptions> = {}) => renderPage(doc, { ...options, ...more });
+const clone = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
+const EVIL = `"><img src=x onerror=alert(1)><script>alert(2)</script>'</style>`;
+
+describe("a page from the first version", () => {
+  const doc = normalizeDoc(clone(v1));
+
+  it("keeps everything that was in it", () => {
+    expect(doc.version).toBe(2);
+    expect(doc.id).toBe("page-v1");
+    expect(doc.blocks.map((b) => b.type)).toEqual(v1.blocks.map((b) => b.type));
+    expect(doc.profile).toEqual(v1.profile as PageDoc["profile"]);
+    expect(Object.keys(doc.assets).sort()).toEqual(Object.keys(v1.assets).sort());
+    expect(doc.settings).toMatchObject(v1.settings as Partial<PageDoc["settings"]>);
+    expect(doc.theme.colors).toEqual(v1.theme.colors);
+    expect(doc.theme.background).toMatchObject(v1.theme.background as Partial<PageDoc["theme"]["background"]>);
+  });
+
+  it("looks the way it did: the new settings start where the old look was", () => {
+    expect(doc.stickers).toEqual([]);
+    expect(doc.theme.fonts).toEqual({ ...v1.theme.fonts, size: "md", scale: 1.6 });
+    expect(doc.theme.background.sheet).toBe(false);
+    expect(doc.settings.campaign).toEqual(DEFAULT_CAMPAIGN);
+    const { css, html } = render(doc);
+    expect(css).toContain("font-size:min(1.6em,");
+    expect(css).toContain("linear-gradient(180deg,#f3dfc9,#e7c3a1)");
+    expect(css).toContain("--corner:14px");
+    expect(html).toContain("https://example.com/collections/autumn\"");
+    expect(html).not.toContain("utm_");
+  });
+
+  it("still leaves out what was hidden or over", () => {
+    const { html } = render(doc);
+    expect(html).not.toContain("Secret stock list");
+    expect(html).toMatch(/data-until="\d+" hidden/);
+  });
+
+  it("opens again after it was saved by this version", () => expect(normalizeDoc(clone(doc))).toEqual(doc));
+});
+
+describe("normalizeDoc", () => {
+  it("refuses what is no page and what comes from a later version", () => {
+    for (const value of [null, 5, "x", [], {}, { theme: {} }]) expect(() => normalizeDoc(value)).toThrow();
+    expect(() => normalizeDoc({ ...clone(v1), version: 99 })).toThrow("newer version");
+  });
+
+  it("replaces nonsense by something that works", () => {
+    const doc = normalizeDoc({
+      profile: { name: 7, avatarShape: "url(x)", avatarSize: 9e9 },
+      blocks: [{ type: "script", html: "<script>" }, { type: "link", title: "ok", url: 5, icon: "constructor", id: "a b" }, null],
+      theme: { background: { type: "pattern", color: "red;}</style>", pattern: { kind: "../x", ink: "url(//evil.example)", size: -4 } }, colors: { text: "#12" }, fonts: { heading: "Comic Sans", scale: 1e9 }, button: { shape: "9px;}" } },
+      stickers: [{ art: "lemon", on: "profile", size: "big", turn: 1e6, h: 0.3 }, { art: "../../x", on: "profile" }, { art: "lemon", on: "no such block" }, { assetId: "missing", on: "profile" }],
+    });
+    expect(doc.blocks).toHaveLength(1);
+    expect(doc.stickers).toHaveLength(1);
+    expect(doc.stickers[0]).toMatchObject({ art: "lemon", size: 72, turn: 180, h: 0.5 });
+    expect(doc.theme.fonts.scale).toBe(5);
+    expect(doc.theme.background).toMatchObject({ color: "#e2f3ff", pattern: { kind: "gingham", ink: "#8fd3ff", size: 12 } });
+    expect(render(doc).css).not.toMatch(/evil|<|Comic/);
+  });
+
+  it("keeps the pictures of stickers, drops pictures nobody shows, and gives every sticker its own name", () => {
+    const asset = { mime: "image/png", dataUrl: "data:image/png;base64,iVBORw0KGgo=", width: 4, height: 4, name: "dot" };
+    const doc = normalizeDoc({ profile: {}, blocks: [], assets: { a1: asset, a2: asset }, stickers: [{ id: "s", assetId: "a1", on: "profile" }, { id: "s", art: "star", on: "profile" }] });
+    expect(Object.keys(doc.assets)).toEqual(["a1"]);
+    expect([...usedAssetIds(doc)]).toEqual(["a1"]);
+    expect(new Set(doc.stickers.map((one) => one.id)).size).toBe(2);
+    expect(normalizeDoc({ profile: {}, stickers: Array.from({ length: 200 }, () => ({ art: "star", on: "profile" })) }).stickers).toHaveLength(MAX_STICKERS);
+  });
+});
+
+describe("renderPage", () => {
+  const example = getExample("illustrator")!.build();
+
+  it("turns text into text, wherever it was typed", () => {
+    const doc = normalizeDoc({
+      name: EVIL,
+      profile: { name: EVIL, handle: EVIL, bio: EVIL },
+      settings: { title: EVIL, description: EVIL, footer: EVIL, lang: `en" onload="x`, url: "javascript:alert(1)" },
+      blocks: [
+        { id: "a", type: "link", title: EVIL, subtitle: EVIL, url: `https://example.com/${EVIL}` },
+        { type: "header", text: EVIL },
+        { type: "text", text: EVIL },
+        { type: "video", url: "https://youtu.be/aqz-KE-bpKQ", title: EVIL },
+        { type: "contact", kind: "email", value: "a@example.com", label: EVIL, message: EVIL },
+        { type: "vcard", firstName: EVIL, label: EVIL },
+        { type: "countdown", title: EVIL, doneText: EVIL, target: "2031-01-01" },
+        { type: "faq", title: EVIL, items: [{ q: EVIL, a: EVIL }] },
+      ],
+      stickers: [{ art: "burst", on: "a", text: `"><script>x` }],
+    });
+    for (const mode of ["export", "preview", "mini"] as const) {
+      const { html } = render(doc, { mode });
+      const outside = html.replace(/<script>\(function\(\)[\s\S]*?<\/script>/, "");
+      expect(outside).not.toMatch(/<script/i);
+      expect(outside).not.toMatch(/<img src=x/);
+      // An attribute that runs code would have to stand outside of the quotes.
+      expect(outside.replace(/="[^"]*"/g, "=")).not.toMatch(/<[^>]*\son\w+\s*=/i);
+      expect(outside.match(/<\/style>/g)).toHaveLength(1);
+      expect(html).not.toMatch(/href="\s*javascript:/i);
+    }
+  });
+
+  it.each(["javascript:alert(1)", "java\nscript:alert(1)", "data:text/html,<script>alert(1)</script>", "vbscript:x"])("never makes a link out of %j", (url) => {
+    const asset = { mime: "image/png", dataUrl: "data:image/png;base64,iVBORw0KGgo=", width: 4, height: 4, name: "dot" };
+    const doc = normalizeDoc({
+      profile: { name: "A" },
+      assets: { a: asset },
+      settings: { url },
+      blocks: [
+        { type: "link", title: "One", url },
+        { type: "image", assetId: "a", url },
+        { type: "grid", items: [{ assetId: "a", url }] },
+        { type: "social", items: [{ platform: "website", url }] },
+        { type: "video", url },
+        ...["email", "phone", "sms", "whatsapp", "telegram", "link"].map((kind) => ({ type: "contact", kind, value: url, label: kind })),
+      ],
+    });
+    for (const mode of ["export", "preview", "mini"] as const) {
+      const { body, html } = render(doc, { mode });
+      expect(body).not.toContain("href=");
+      expect(html).not.toMatch(/canonical/);
+    }
+  });
+
+  it("asks no other server for anything, and says so in its security policy", () => {
+    for (const { build } of EXAMPLES) {
+      const { html } = render(build());
+      expect(requests(html)).toEqual([]);
+      expect(html).toContain("default-src &#39;none&#39;");
+    }
+    // The counter does count: a page with a foreign picture, font and script has three.
+    expect(requests('<img src="https://a.example/x.png"><style>@font-face{src:url(https://a.example/f.woff2)}</style><script src="https://a.example/x.js"></script><a href="https://a.example">x</a>')).toHaveLength(3);
+  });
+
+  it("writes stickers as drawings that move with their block", () => {
+    const { body } = render(example);
+    const first = body.split('<div class="blk"').find((one) => one.includes("Grumpy Lemon"))!;
+    expect(body.match(/class="st[ "]/g)).toHaveLength(example.stickers.length);
+    expect(body).toContain('role="img" aria-label="New"');
+    expect(first).toContain("left:calc(100% + -18px)");
+    // Moved to another place in the list, the sticker goes along.
+    const turned = { ...example, blocks: [...example.blocks].reverse() };
+    expect(render(turned).body.indexOf('aria-label="New"')).toBeGreaterThan(render(turned).body.indexOf("Grumpy Lemon"));
+    // With its block hidden it is not in the file either.
+    const hidden = { ...example, blocks: example.blocks.map((b, at) => (at ? b : { ...b, visible: false })) };
+    expect(render(hidden).html).not.toContain('aria-label="New"');
+  });
+
+  it("marks parts only for the workspace", () => {
+    expect(render(example).html).not.toMatch(/data-id|data-st=|class="empty"/);
+    const preview = render(example, { mode: "preview" });
+    expect(preview.body).toContain('data-id="profile"');
+    expect(preview.script).toBe("");
+  });
+
+  it("shows a place for blocks that are still empty, and leaves them out of the file", () => {
+    const blocks = (["image", "grid", "social", "video", "vcard"] as const).map((type) => createBlock(type));
+    const doc: PageDoc = { ...createDoc(), blocks: [...blocks, { ...createBlock("link"), title: "", url: "" } as Block] };
+    expect(render(doc, { mode: "preview" }).body.match(/class="empty"/g)).toHaveLength(6);
+    expect(render(doc).body).toContain('<div class="blocks"></div>');
+  });
+
+  it("puts only the rules a page uses into it", () => {
+    const small = render(normalizeDoc({ profile: { name: "A" }, blocks: [{ type: "header", text: "Hello" }] })).css;
+    for (const rule of [".btn{", ".fq{", ".vd{", ".cd{", ".st{", ".so{", "@keyframes pulse"]) expect(small).not.toContain(rule);
+    expect(small).toContain(".hd{");
+  });
+
+  it("tags web links when asked, and nothing else", () => {
+    const doc = clone(example);
+    doc.settings.campaign = { on: true, source: "tiktok", medium: "", name: "", each: true };
+    const { body } = render(doc);
+    expect(body).toContain("https://example.com/zines/grumpy-lemon?utm_source=tiktok&amp;utm_content=the-grumpy-lemon-my-new-zine");
+    expect(body).toContain('href="https://instagram.com/example"');
+    expect(body).toContain('href="mailto:hello@example.com"');
+  });
+
+  it("has one main heading, also without a name", () => {
+    expect(render(example).body.match(/<h1/g)).toHaveLength(1);
+    expect(render({ ...example, profile: { ...example.profile, name: "" } }).body).toContain('<h1 class="sr">');
+  });
+
+  it("makes long names smaller instead of cutting them", () => {
+    const size = (name: string) => Number(/100cqw\/([\d.]+)/.exec(render({ ...example, profile: { ...example.profile, name } }).css)![1]);
+    expect(size("Donaudampfschifffahrtsgesellschaft")).toBeGreaterThan(size("Dot Marigold") * 3);
+    expect(size("ドット・マリーゴールドの部屋")).toBeGreaterThan(size("Dot"));
+  });
+});
+
+describe("reviewDoc", () => {
+  const messages = (doc: PageDoc) => reviewDoc(doc).map((one) => `${one.level}: ${one.message}`).join("\n");
+  const base = getExample("illustrator")!.build();
+  const change = (over: Partial<PageDoc>): PageDoc => ({ ...base, ...over });
+
+  it("has nothing serious to say about the examples", () => {
+    for (const { id, build } of EXAMPLES) expect(reviewDoc(build()).filter((one) => one.level !== "info"), id).toEqual([]);
+  });
+
+  it("finds broken, missing and doubled links", () => {
+    const [first, second, ...rest] = base.blocks as Extract<Block, { type: "link" }>[];
+    const doc = change({ blocks: [{ ...first, url: "htp://example" }, { ...second, url: "" }, ...rest, { ...rest[0], id: "again", title: "Prints, again", url: "http://www.example.com/prints/?utm_source=x" }] });
+    expect(messages(doc)).toMatch(/error: The Grumpy Lemon/);
+    expect(messages(doc)).toMatch(/error: Sticker sheet no\. 4: Breakfast has no link/);
+    expect(messages(doc)).toMatch(/Prints and postcards and Prints, again lead to the same address/);
+    // Hidden blocks are not in the file, so their links do not matter.
+    expect(messages(change({ blocks: [{ ...first, url: "nonsense", visible: false }, second] }))).not.toMatch(/error/);
+  });
+
+  it("sees a dark sticker behind dark text", () => {
+    const behind = (colour: string): Sticker => ({ ...base.stickers[0], art: "blob", behind: true, size: 200, colour });
+    expect(messages(change({ stickers: [behind("#3a0f2b")] }))).toMatch(/warning: A sticker behind a text/);
+    expect(messages(change({ stickers: [behind("#ffd52e")] }))).not.toMatch(/sticker behind/);
+  });
+});

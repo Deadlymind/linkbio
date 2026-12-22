@@ -1,17 +1,9 @@
 import type { MetadataRoute } from "next";
+import { appManifest } from "@/kit/manifest";
 import { siteConfig } from "@/lib/site";
 
 export const dynamic = "force-static";
 
 export default function manifest(): MetadataRoute.Manifest {
-  return {
-    name: `${siteConfig.name} — ${siteConfig.tagline}`,
-    short_name: siteConfig.name,
-    description: siteConfig.description,
-    start_url: "/builder/",
-    display: "standalone",
-    background_color: "#ffffff",
-    theme_color: "#5b3df5",
-    icons: [{ src: "/icon.svg", sizes: "any", type: "image/svg+xml" }],
-  };
+  return appManifest("linkbio", { description: siteConfig.description, themeColor: "#ffc4dc", backgroundColor: "#ffc4dc" });
 }
