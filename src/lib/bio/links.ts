@@ -248,7 +248,7 @@ export function readLinks(text: string, doc?: PageDoc): LinkList {
     const name = words
       .filter((_, index) => !addresses.includes(at[index]))
       .join(" ")
-      .replace(/^[\s:|>=→–—-]+|[\s:|<=(→–—-]+$/g, "")
+      .replace(/^[\s:|>=→–—-]+|[\s:,;|<=(→–—-]+$/g, "")
       .replace(/^["“'](.*)["”']$/, "$1");
     if (name) settle();
     addresses.forEach((address, index) => add(address, index ? "" : name || waiting, "", line));

@@ -56,6 +56,24 @@ export function buttonSurfaces(theme: Theme): string[] {
   return [theme.colors.buttonBg];
 }
 
+/**
+ * What cards are filled with: lighter than a light page, with a little light on a dark one. On a
+ * pattern they are nearly solid, so that it does not run through their texts. A filling that would
+ * make a text harder to read than it may be gives way to one that makes it easier.
+ */
+export function cardFill(theme: Theme): string {
+  const under = backgroundSamples(theme);
+  const { text } = theme.colors;
+  const dark = lowest("#ffffff", under) > lowest("#000000", under);
+  const white = !dark && under.every((one) => contrast(one, "#ffffff") < 1.12);
+  const solid = theme.background.type === "pattern" && !theme.background.sheet;
+  const [colour, alpha] = dark || white ? [solid ? mix(theme.background.color, text, 0.1) : text, solid ? 0.9 : dark ? 0.09 : 0.05] : ["#ffffff", solid ? 0.76 : 0.5];
+  // Cards may lie on cards.
+  const once = under.map((one) => mix(one, colour, alpha));
+  const twice = once.map((one) => mix(one, colour, alpha));
+  return lowest(text, [...once, ...twice]) >= READABLE ? rgba(colour, alpha) : rgba(dark ? "#000000" : "#ffffff", 0.4);
+}
+
 /** The quieter text colour, only as pale as it can be and still be read. */
 export function mutedText(theme: Theme): string {
   const surfaces = backgroundSamples(theme);

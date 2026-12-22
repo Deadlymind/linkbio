@@ -211,11 +211,11 @@ function hostingReadme(doc: PageDoc, paths: string[], hasSocial: boolean, render
       "- " + t("A strict Content-Security-Policy is built in"),
       "  " + t("If you add scripts or embeds, update the Content-Security-Policy in index.html."),
     );
-    if (hasSocialFile && !hasSocial) lines.push("- " + t("The social preview image needs the page address to work. Set it in Settings."));
+    if (hasSocialFile && !hasSocial) lines.push("- " + t("The social preview image needs the page address to work. Set it under “Page”."));
     lines.push(
       "- " + (url || t("No page address set yet. Add it for a canonical link, share previews and the QR code.")),
-      t("Settings") + " > " + t("Page address") + " — " + t("Set or update the address in LinkBio and export again for the correct canonical link and share preview."),
-      t("Pages") + " > " + t("Export JSON") + " — " + t("Edit the page in LinkBio and export again. Keep a JSON backup to reopen it on another device."), "",
+      t("Page") + " > " + t("Page address") + " — " + t("Set or update the address in LinkBio and export again for the correct canonical link and share preview."),
+      t("Pages") + " > " + t("Download a backup") + " — " + t("Edit the page in LinkBio and export again. Keep a JSON backup to reopen it on another device."), "",
     );
     return lines.join("\n");
   }
@@ -253,7 +253,7 @@ Good to know
 - The page loads nothing from other websites: no fonts, scripts, trackers or cookies.
 ${rendered.usesFrames ? "- A video loads from its video site only after a visitor presses play.\n" : ""}${rendered.script ? "- A small inline script runs the countdown, scheduled links and click-to-play video.\n  Without JavaScript the page still works: the countdown shows its date, a video is a\n  normal link, and scheduled links stay hidden.\n" : "- The page contains no JavaScript at all.\n"}- A Content-Security-Policy tag in index.html blocks everything the page does not need.
   If you add your own script or embed later, adjust or remove that tag.
-${hasSocialFile && !hasSocial ? "- The social preview picture is in this folder, but it is not referenced yet, because\n  link previews need a full address. Set the page address in LinkBio (Settings > Page\n  address) and export again.\n" : ""}${url ? `- The page was exported for ${url}. If it ends up somewhere else, set the new address\n  in LinkBio and export again so the canonical link and share preview are right.\n` : "- No page address was set, so the page has no canonical link. Set one in LinkBio\n  (Settings > Page address) and export again once you know where it will live.\n"}- To change the page, edit it in LinkBio and export again. Keep the JSON backup
-  (Pages > Export JSON) so you can reopen it on another device.
+${hasSocialFile && !hasSocial ? "- The social preview picture is in this folder, but it is not referenced yet, because\n  link previews need a full address. Set it in LinkBio (Page > Page address) and\n  export again.\n" : ""}${url ? `- The page was exported for ${url}. If it ends up somewhere else, set the new address\n  in LinkBio and export again so the canonical link and share preview are right.\n` : "- No page address was set, so the page has no canonical link. Set one in LinkBio\n  (Page > Page address) and export again once you know where it will live.\n"}- To change the page, edit it in LinkBio and export again. Keep a backup of it
+  (Pages > Download a backup) so you can reopen it on another device.
 `;
 }

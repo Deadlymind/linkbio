@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { addSticker, changeSticker, copyBlock, dressAs, hasRoom, insertBlocks, makeSticker, moveBlock, newBlock, removeBlock, restack } from "./edit";
+import { addSticker, changeSticker, copyBlock, dressAs, hasRoom, insertBlocks, lookOf, makeSticker, moveBlock, newBlock, removeBlock, replaceUrl, restack, sameAs, wearLook } from "./edit";
 import { getExample } from "./examples";
+import { pageLinks } from "./links";
 import { MAX_STICKERS } from "./normalize";
+import { getPreset } from "./themes";
 import type { PageDoc } from "./types";
 
 const page = (): PageDoc => getExample("illustrator")!.build();
@@ -84,5 +86,28 @@ describe("changes to a page", () => {
     expect(next.blocks).toBe(doc.blocks);
     expect(next.stickers).toBe(doc.stickers);
     expect(dressAs(doc, "no such theme")).toBe(doc);
+  });
+
+  it("takes an earlier look back, picture shape included", () => {
+    const doc = page();
+    const before = lookOf(doc);
+    const other = wearLook(doc, { theme: getPreset("arcade")!.theme, avatarShape: "square" });
+    expect(sameAs(lookOf(other), before)).toBe(false);
+    expect(sameAs(lookOf(wearLook(other, before)), before)).toBe(true);
+    // The photo of another page is not on this one.
+    const photo = { ...before.theme, background: { ...before.theme.background, type: "image" as const, imageId: "elsewhere" } };
+    expect(wearLook(doc, { theme: photo, avatarShape: "circle" }).theme.background.type).toBe("color");
+  });
+
+  it("repairs an address wherever a block holds it", () => {
+    const doc = page();
+    const link = { ...doc.blocks[0], id: "a", type: "link", url: "htps://example.com/a" } as PageDoc["blocks"][number];
+    const icons = { ...newBlock("social"), id: "b", items: [{ id: "1", platform: "instagram", url: "www.instagram,com/x" }, { id: "2", platform: "website", url: "https://example.com" }] } as PageDoc["blocks"][number];
+    const card = { ...newBlock("vcard"), id: "c", firstName: "Dot", website: "htp://example.com" } as PageDoc["blocks"][number];
+    let next: PageDoc = { ...doc, blocks: [link, icons, card] };
+    expect(pageLinks(next).filter((one) => one.problem)).toHaveLength(3);
+    for (const one of pageLinks(next)) if (one.better) next = replaceUrl(next, one.blockId, one.url, one.better);
+    expect(pageLinks(next).filter((one) => one.problem)).toEqual([]);
+    expect(pageLinks(next).map((one) => one.url)).toEqual(["https://example.com/a", "www.instagram.com/x", "https://example.com", "http://example.com"]);
   });
 });

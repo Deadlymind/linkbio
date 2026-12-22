@@ -3,9 +3,10 @@ import { createBlock, uid } from "./defaults";
 import type { FoundHeading, FoundLink } from "./links";
 import { linkBlocks } from "./links";
 import { MAX_STICKERS } from "./normalize";
+import type { Look } from "./remix";
 import { starterBlock, starterSticker } from "./starter";
 import { getArt } from "./stickers";
-import { getPreset, wear } from "./themes";
+import { getPreset, sameLook, wear } from "./themes";
 import type { Asset, Block, BlockType, PageDoc, Sticker, Theme } from "./types";
 
 export type Spot = Pick<Sticker, "on" | "h" | "v" | "x" | "y">;
@@ -93,5 +94,29 @@ export function dressAs(doc: PageDoc, preset: string): PageDoc {
   const found = getPreset(preset);
   return found ? dress(doc, found.theme) : doc;
 }
+
+/** The look a page has now, as Remix deals with it. */
+export const lookOf = (doc: PageDoc): Look => ({ theme: doc.theme, avatarShape: doc.profile.avatarShape });
+
+/** Puts a look on a page. One with a photo, from a page that had another one, does without it here. */
+export function wearLook(doc: PageDoc, look: Look): PageDoc {
+  const next = dress(doc, look.theme);
+  const { background } = next.theme;
+  const theme = background.type === "image" && !(background.imageId && doc.assets[background.imageId]) ? { ...next.theme, background: { ...background, type: "color" as const } } : next.theme;
+  return { ...next, theme, profile: { ...doc.profile, avatarShape: look.avatarShape } };
+}
+
+export const sameAs = (a: Look, b: Look): boolean => a.avatarShape === b.avatarShape && sameLook(a.theme, b.theme);
+
+/** Puts another address in place of one, wherever the block holds it. */
+export const replaceUrl = (doc: PageDoc, blockId: string, from: string, to: string): PageDoc =>
+  changeBlock(doc, blockId, (block) => {
+    const swap = <T extends { url: string }>(one: T): T => (one.url === from ? { ...one, url: to } : one);
+    if (block.type === "link" || block.type === "image" || block.type === "video") return swap(block);
+    if (block.type === "grid") return { ...block, items: block.items.map(swap) };
+    if (block.type === "social") return { ...block, items: block.items.map(swap) };
+    if (block.type === "vcard" && block.website === from) return { ...block, website: to };
+    return block;
+  });
 
 export const addAsset = (doc: PageDoc, asset: Asset): PageDoc => ({ ...doc, assets: { ...doc.assets, [asset.id]: asset } });

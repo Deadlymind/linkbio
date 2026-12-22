@@ -1,0 +1,583 @@
+// The main journeys: dress up the phone on the home page, go on in the workspace, take the page along as a file,
+// and find old pages again.
+import { readFileSync } from "node:fs";
+import AxeBuilder from "@axe-core/playwright";
+import { expect, type Page, test } from "@playwright/test";
+import { unzipSync } from "fflate";
+import { buttons, bytesOf, carry, downloaded, HOME, inside, kept, openDesk, pngSize, published, redo, row, spot, storeOld, stuck, textOf, undo } from "./bio";
+import { png } from "./samples";
+import { covered, overflow, settle, shoot, sizes, watch } from "./site";
+
+const LEMON = "The Grumpy Lemon, my new zine";
+const old = JSON.parse(readFileSync("src/lib/bio/fixtures/page-v1.json", "utf8"));
+
+const unread = async (page: Page, part?: string): Promise<string[]> => {
+  const builder = new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]).exclude("iframe");
+  const { violations } = await (part ? builder.include(part) : builder).analyze();
+  return violations
+    .filter((found) => found.impact === "serious" || found.impact === "critical")
+    .flatMap((found) => found.nodes.slice(0, 4).map((node) => `${found.id}: ${node.target.join(" ")} ${node.any[0]?.message ?? ""}`));
+};
+
+test.describe("the home page", () => {
+  test("the name in the headline is the name on the phone", async ({ page }) => {
+    const problems = watch(page);
+    await page.goto("/");
+    await settle(page);
+    const name = page.getByRole("textbox", { name: "Name on the page" });
+    await expect(name).toHaveValue("Dot Marigold");
+    await name.fill("");
+    await name.pressSequentially("Pip & Co <3");
+    await expect(inside(page, HOME).locator("h1")).toHaveText("Pip & Co <3");
+    await undo(page).click();
+    await expect(name).toHaveValue("Dot Marigold");
+    await expect(inside(page, HOME).locator("h1")).toHaveText("Dot Marigold");
+    // Sixty letters without a gap are the most it takes, and they fit.
+    await name.fill("W".repeat(80));
+    await expect(name).toHaveValue("W".repeat(60));
+    expect(await overflow(page)).toEqual([]);
+    expect(problems).toEqual([]);
+  });
+
+  test("a sticker goes on, moves, grows, turns and comes off with the keyboard alone", async ({ page }) => {
+    await page.goto("/");
+    await settle(page);
+    const before = await stuck(page, HOME);
+    const at = () => page.evaluate(() => document.activeElement?.getAttribute("aria-label") ?? "");
+    let steps = 0;
+    while ((await at()) !== "Lemon" && steps++ < 40) await page.keyboard.press("Tab");
+    expect(await at()).toBe("Lemon");
+    await page.keyboard.press("Enter");
+    // It lands in view, and the arrow keys are its own at once.
+    await expect.poll(at).toMatch(/^Lemon, on /);
+    const [first] = (await stuck(page, HOME)).slice(-1);
+    expect(before.map((one) => one.id)).not.toContain(first.id);
+    for (let press = 0; press < 5; press++) await page.keyboard.press("ArrowLeft");
+    await expect.poll(async () => Math.round(first.x - (await stuck(page, HOME)).slice(-1)[0].x)).toBeGreaterThanOrEqual(14);
+    await page.keyboard.press("+");
+    await expect.poll(async () => (await stuck(page, HOME)).slice(-1)[0].size).toBeGreaterThan(first.size);
+    await page.keyboard.press("b");
+    await expect.poll(async () => (await stuck(page, HOME)).slice(-1)[0].behind).toBe(true);
+    await shoot(page, "linkbio-sticker-keys");
+    await page.keyboard.press("Delete");
+    await expect.poll(async () => (await stuck(page, HOME)).length).toBe(before.length);
+    await page.keyboard.press("ControlOrMeta+z");
+    await expect.poll(async () => (await stuck(page, HOME)).length).toBe(before.length + 1);
+  });
+
+  test("a sticker lands where the mouse lets go of it, and beside the phone it goes back", async ({ page }) => {
+    await page.goto("/");
+    await settle(page);
+    const before = (await stuck(page, HOME)).length;
+    const cat = await page.getByRole("button", { name: "Cat", exact: true }).boundingBox();
+    if (!cat) throw new Error("no cat");
+    const from = { x: cat.x + cat.width / 2, y: cat.y + cat.height / 2 };
+    const name = await spot(page, "h1", HOME);
+    const to = { x: name.x + 40, y: name.y + 30 };
+    await carry(page, from, to);
+    await expect.poll(async () => (await stuck(page, HOME)).length).toBe(before + 1);
+    const [landed] = (await stuck(page, HOME)).slice(-1);
+    expect(Math.hypot(landed.x - to.x, landed.y - to.y)).toBeLessThan(4);
+    await shoot(page, "linkbio-sticker-mouse");
+    // Taken again, it moves along.
+    await carry(page, landed, { x: landed.x - 70, y: landed.y + 60 });
+    const [moved] = (await stuck(page, HOME)).slice(-1);
+    expect(Math.hypot(moved.x - landed.x + 70, moved.y - landed.y - 60)).toBeLessThan(5);
+    await carry(page, from, { x: 8, y: 500 });
+    await page.waitForTimeout(400);
+    expect((await stuck(page, HOME)).length).toBe(before + 1);
+  });
+
+  test("Remix changes the look and keeps the words, and Undo brings the old look back", async ({ page }) => {
+    await page.goto("/");
+    await settle(page);
+    const style = () => inside(page, HOME).locator("style").first().evaluate((one) => one.textContent);
+    const words = await inside(page, HOME).locator("main").innerText();
+    const before = await style();
+    await page.getByRole("button", { name: "Remix", exact: true }).click();
+    await expect.poll(style).not.toBe(before);
+    expect(await inside(page, HOME).locator("main").innerText()).toBe(words);
+    await undo(page).click();
+    await expect.poll(style).toBe(before);
+  });
+
+  test("what was made here is there in the workspace, and still here on the way back", async ({ page }) => {
+    await page.goto("/");
+    await settle(page);
+    await page.getByRole("textbox", { name: "Name on the page" }).fill("Uma Teller");
+    await page.getByRole("button", { name: "Cat", exact: true }).click();
+    const count = (await stuck(page, HOME)).length;
+    await page.getByRole("link", { name: "Keep building this" }).first().click();
+    await expect(page).toHaveURL(/\/builder\/$/);
+    await expect(page.locator(".desk[data-ready]")).toBeVisible();
+    await expect(inside(page).locator("h1")).toHaveText("Uma Teller");
+    expect((await stuck(page)).length).toBe(count);
+    await page.goBack();
+    await expect(page.getByRole("textbox", { name: "Name on the page" })).toHaveValue("Uma Teller");
+  });
+
+  test("the file of the home page can be taken along", async ({ page }) => {
+    await page.goto("/");
+    await settle(page);
+    const html = await textOf(await downloaded(page, () => page.getByRole("button", { name: "Download this page" }).click()));
+    const { visitor, asked } = await published(page, html);
+    await expect(visitor.getByRole("heading", { level: 1 })).toHaveText("Dot Marigold");
+    expect(asked).toEqual([]);
+  });
+
+  test("a pasted list becomes buttons", async ({ page }) => {
+    await page.goto("/");
+    await settle(page);
+    await page.getByRole("textbox", { name: "Your list" }).fill("Our shop https://example.com/shop\njavascript:alert(1)\nnews.example.com\nhttps://example.com/shop");
+    await page.getByRole("button", { name: "Put 2 links on the page" }).click();
+    expect((await buttons(page, HOME)).slice(-2)).toEqual(["Our shop", "news.example.com"]);
+    await expect(inside(page, HOME).locator('a[href^="javascript"]')).toHaveCount(0);
+  });
+});
+
+test.describe("on a phone, with a finger", () => {
+  test.use({ viewport: sizes.phone, hasTouch: true });
+
+  test("a sticker is pressed, or carried up onto the page", async ({ page }) => {
+    await page.goto("/");
+    await settle(page);
+    const before = (await stuck(page, HOME)).length;
+    await page.getByRole("button", { name: "Lemon", exact: true }).tap();
+    await expect.poll(async () => (await stuck(page, HOME)).length).toBe(before + 1);
+    await shoot(page, "linkbio-home-phone-sticker");
+    const cat = await page.getByRole("button", { name: "Cherries", exact: true }).boundingBox();
+    if (!cat) throw new Error("no cherries");
+    const from = { x: cat.x + cat.width / 2, y: cat.y + cat.height / 2 };
+    const to = { x: 200, y: 330 };
+    const finger = await page.context().newCDPSession(page);
+    await finger.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [from] });
+    for (let step = 1; step <= 10; step++) await finger.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: from.x + ((to.x - from.x) * step) / 10, y: from.y + ((to.y - from.y) * step) / 10 }] });
+    await finger.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    await expect.poll(async () => (await stuck(page, HOME)).length).toBe(before + 2);
+    const [landed] = (await stuck(page, HOME)).slice(-1);
+    expect(Math.hypot(landed.x - to.x, landed.y - to.y)).toBeLessThan(6);
+  });
+
+  test("the workspace: edit in the sheet, see it on the page, export", async ({ page }) => {
+    const problems = watch(page);
+    await openDesk(page);
+    await shoot(page, "linkbio-desk-phone");
+    expect(await overflow(page)).toEqual([]);
+    // A press on the page opens what was pressed.
+    const lemon = await spot(page, ".btn__label");
+    await page.touchscreen.tap(lemon.x, lemon.y);
+    const title = page.getByRole("textbox", { name: "Title", exact: true });
+    await expect(title).toHaveValue(LEMON);
+    await title.fill("A zine for the bus");
+    await expect.poll(async () => (await buttons(page))[0]).toBe("A zine for the bus");
+    // The block that is being edited can be seen above the sheet.
+    const [edited, sheet] = [await spot(page, ".blk--sel"), await page.locator("#panel-left").boundingBox()];
+    expect(edited.y).toBeLessThan(sheet?.y ?? 0);
+    await shoot(page, "linkbio-desk-phone-edit");
+    await page.getByRole("tab", { name: "Stickers" }).tap();
+    await page.getByRole("button", { name: "Cat", exact: true }).tap();
+    await expect(page.getByRole("group", { name: "The picked sticker" })).toBeVisible();
+    await settle(page);
+    await shoot(page, "linkbio-desk-phone-stickers");
+    await page.getByRole("tab", { name: "Style" }).tap();
+    await settle(page);
+    await shoot(page, "linkbio-desk-phone-style");
+    // The same tab once more puts the sheet away.
+    await page.getByRole("tab", { name: "Style" }).tap();
+    await expect(page.locator("#panel-right")).toBeHidden();
+    await undo(page).tap();
+    await page.getByRole("button", { name: "Export", exact: true }).tap();
+    await settle(page, 600);
+    await shoot(page, "linkbio-export-phone");
+    expect(await overflow(page)).toEqual([]);
+    const html = await textOf(await downloaded(page, () => page.getByRole("button", { name: "Download index.html" }).tap()));
+    expect(html).toContain("A zine for the bus");
+    expect(problems).toEqual([]);
+  });
+});
+
+test.describe("the workspace", () => {
+  test("opens dressed, takes an edit back and forth, and exports what is on the phone", async ({ page }) => {
+    const problems = watch(page);
+    await openDesk(page);
+    expect((await buttons(page))[0]).toBe(LEMON);
+    await row(page, LEMON).click();
+    const title = page.getByRole("textbox", { name: "Title", exact: true });
+    await title.fill('Zine & <b>"glue"</b>');
+    await expect.poll(async () => (await buttons(page))[0]).toBe('Zine & <b>"glue"</b>');
+    await shoot(page, "linkbio-desk-block");
+    await undo(page).click();
+    await expect.poll(async () => (await buttons(page))[0]).toBe(LEMON);
+    await expect(title).toHaveValue(LEMON);
+    await redo(page).click();
+    await expect.poll(async () => (await buttons(page))[0]).toBe('Zine & <b>"glue"</b>');
+
+    // What is hidden is missing from the file as well.
+    await page.getByRole("button", { name: "All blocks" }).click();
+    await page.locator("#panel-left").getByRole("button", { name: "Hide Prints and postcards" }).click();
+    await expect.poll(async () => (await buttons(page)).includes("Prints and postcards")).toBe(false);
+    await page.keyboard.press("ControlOrMeta+s");
+    const taking = page.getByRole("dialog", { name: "Take your page with you" });
+    await expect(taking.getByText("Everything checks out.")).toBeVisible();
+    await expect(taking.locator(".care-label")).toContainText("KB");
+    await settle(page, 400);
+    await shoot(page, "linkbio-export");
+    const download = await downloaded(page, () => taking.getByRole("button", { name: "Download index.html" }).click());
+    expect(download.suggestedFilename()).toBe("index.html");
+    const html = await textOf(download);
+    expect(html).toContain("Zine &amp; &lt;b&gt;&quot;glue&quot;&lt;/b&gt;");
+    expect(html).not.toContain("Prints and postcards");
+    expect(html).toContain("Content-Security-Policy");
+    expect(html.match(/<span class="st[ "]/g)).toHaveLength(5);
+
+    const { visitor, asked } = await published(page, html);
+    await expect(visitor.getByRole("link", { name: /Sticker sheet no\. 4/ })).toHaveAttribute("href", "https://example.com/stickers/breakfast");
+    await expect(visitor.locator(".st svg")).toHaveCount(5);
+    expect(asked).toEqual([]);
+    for (const width of [320, 1440]) {
+      await visitor.setViewportSize({ width, height: 800 });
+      expect(await overflow(visitor)).toEqual([]);
+    }
+    await visitor.close();
+    expect(problems).toEqual([]);
+  });
+
+  test("a link that would run code never becomes one", async ({ page }) => {
+    await openDesk(page);
+    await row(page, LEMON).click();
+    const link = page.getByRole("textbox", { name: "Link", exact: true });
+    for (const bad of ["javascript:alert(1)", " JaVaScRiPt:alert(1)", "data:text/html,<script>alert(1)</script>", "vbscript:x"]) {
+      await link.fill(bad);
+      await expect(link).toHaveAttribute("aria-invalid", "true");
+      await expect(inside(page).locator(".blk").first().locator("a")).toHaveCount(0);
+    }
+    await page.keyboard.press("ControlOrMeta+s");
+    const taking = page.getByRole("dialog");
+    await expect(taking.locator('.issues [data-level="error"]')).toHaveCount(1);
+    const html = await textOf(await downloaded(page, () => taking.getByRole("button", { name: "Download index.html" }).click()));
+    expect(html).not.toMatch(/(href|src)="\s*(javascript|vbscript|data:text)/i);
+    // The report leads to the block that is meant.
+    await taking.locator('[data-level="error"]').getByRole("button", { name: "Show" }).click();
+    await expect(link).toHaveValue("vbscript:x");
+  });
+
+  test("a word typed just before a reload is still there", async ({ page }) => {
+    await openDesk(page, "/builder/?example=shop");
+    await row(page, "Shop the autumn collection").click();
+    await page.getByRole("textbox", { name: "Title", exact: true }).pressSequentially(" today");
+    await page.reload();
+    await expect(page.locator(".desk[data-ready]")).toBeVisible();
+    await expect.poll(async () => (await buttons(page))[0]).toBe("Shop the autumn collection today");
+    await kept(page);
+    expect(new URL(page.url()).search).toBe("");
+  });
+
+  test("a page of the first version opens with everything on it", async ({ page }) => {
+    await storeOld(page, old);
+    const problems = watch(page);
+    await openDesk(page);
+    await expect(inside(page).locator("h1")).toHaveText("Kiln & Clay");
+    const names = await buttons(page);
+    for (const block of old.blocks) if (block.type === "link" && block.visible) expect(names).toContain(block.title);
+    await settle(page);
+    await shoot(page, "linkbio-desk-old-page");
+    const html = await textOf(await downloaded(page, async () => {
+      await page.getByRole("button", { name: "Export", exact: true }).click();
+      await page.getByRole("button", { name: "Download index.html" }).click();
+    }));
+    expect(html).toContain("Shop the autumn collection");
+    expect(html).not.toContain("Secret stock list");
+    expect(problems).toEqual([]);
+  });
+
+  test("a backup of the first version opens next to the other pages, and goes out again as one", async ({ page }) => {
+    await openDesk(page);
+    await page.getByRole("button", { name: "Your pages" }).click();
+    const [files] = await Promise.all([page.waitForEvent("filechooser"), page.getByRole("button", { name: "Open a backup" }).click()]);
+    await files.setFiles({ name: "kiln.linkbio.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(old)) });
+    await expect(inside(page).locator("h1")).toHaveText("Kiln & Clay");
+    await page.keyboard.press("ControlOrMeta+o");
+    const pages = page.getByRole("dialog", { name: "Your pages" });
+    await expect(pages.locator('.shelf-page[aria-current="true"]')).toContainText(old.name);
+    await settle(page, 700);
+    await shoot(page, "linkbio-pages");
+    const backup = JSON.parse(await textOf(await downloaded(page, () => pages.getByRole("button", { name: "Download a backup", exact: true }).click())));
+    expect(backup.blocks).toHaveLength(old.blocks.length);
+    // Deleted, and back again.
+    await pages.getByRole("button", { name: `Delete ${old.name}` }).click();
+    await expect(pages.getByRole("button", { name: `Delete ${old.name}` })).toHaveCount(0);
+    await page.getByRole("button", { name: "Undo", exact: true }).last().click();
+    await expect(pages.getByRole("button", { name: `Delete ${old.name}` })).toBeVisible();
+    // A file that is none says so and changes nothing.
+    const [again] = await Promise.all([page.waitForEvent("filechooser"), pages.getByRole("button", { name: "Open a backup" }).click()]);
+    await again.setFiles({ name: "notes.json", mimeType: "application/json", buffer: Buffer.from("[1, 2") });
+    await expect(page.getByText("This file is not valid JSON.")).toBeVisible();
+  });
+
+  test("two windows with the same page lose nothing", async ({ page, context }) => {
+    await openDesk(page, "/builder/?example=musician");
+    const name = page.getByRole("textbox", { name: "Page name" });
+    await name.fill("Tour page");
+    await kept(page);
+    const second = await context.newPage();
+    // This one hears nothing of the other: as if both were changed in the same moment.
+    await second.addInitScript(() => Reflect.deleteProperty(window, "BroadcastChannel"));
+    await openDesk(second);
+    await expect(second.getByRole("textbox", { name: "Page name" })).toHaveValue("Tour page");
+    await name.fill("Tour page, first window");
+    await page.waitForTimeout(700);
+    await kept(page);
+    await second.getByRole("textbox", { name: "Page name" }).fill("Tour page, second window");
+    await expect(second.getByText("Another window changed this page at the same time.")).toBeVisible();
+    await second.keyboard.press("Escape");
+    await second.getByRole("button", { name: "Your pages" }).click();
+    const names = second.getByRole("dialog", { name: "Your pages" }).locator(".shelf").first().locator("strong");
+    await expect(names).toHaveText(["Tour page, second window (this window)", "Tour page, first window"]);
+  });
+
+  test("the window that rests shows what the other one changed", async ({ page, context }) => {
+    await openDesk(page, "/builder/?example=musician");
+    await page.getByRole("textbox", { name: "Page name" }).fill("Tour page");
+    await kept(page);
+    const second = await context.newPage();
+    await openDesk(second);
+    await page.getByRole("textbox", { name: "Page name" }).fill("Tour page, new dates");
+    await expect(second.getByRole("textbox", { name: "Page name" })).toHaveValue("Tour page, new dates");
+  });
+
+  test("links from a list, with a table and what is there twice", async ({ page }) => {
+    await openDesk(page);
+    const before = await buttons(page);
+    await page.keyboard.press("l");
+    const list = page.getByRole("dialog", { name: "Links from a list" });
+    await list.getByRole("textbox", { name: "Your list" }).fill("Name,Address\nTea shop,https://example.com/tea\nTea shop again,https://example.com/tea\nInstagram,https://instagram.com/tea\nBad one,javascript:alert(1)");
+    await expect(list.getByText("2 links for your page")).toBeVisible();
+    await settle(page);
+    await shoot(page, "linkbio-links");
+    expect(await unread(page, "dialog")).toEqual([]);
+    await list.getByRole("button", { name: "Put 2 links on the page" }).click();
+    await expect.poll(async () => (await buttons(page)).slice(-1)).toEqual(["Tea shop"]);
+    await page.getByRole("button", { name: "Undo", exact: true }).last().click();
+    await expect.poll(() => buttons(page)).toEqual(before);
+  });
+
+  test("Remix leaves alone what is locked and keeps the earlier looks", async ({ page }) => {
+    await openDesk(page);
+    const root = (what: string) => inside(page).locator("body").evaluate((body, name) => getComputedStyle(body).getPropertyValue(name).trim(), what);
+    const [colour, type] = [await root("--accent"), await root("font-family")];
+    await page.getByText("Colours", { exact: true }).first().click();
+    const remix = page.getByRole("button", { name: "Remix", exact: true });
+    const types = new Set([type]);
+    for (let press = 0; press < 5; press++) {
+      await remix.click();
+      await page.waitForTimeout(120);
+      expect(await root("--accent")).toBe(colour);
+      types.add(await root("font-family"));
+    }
+    expect(types.size).toBeGreaterThan(1);
+    const strip = page.getByRole("list", { name: "Earlier looks" }).getByRole("button");
+    await expect(strip).toHaveCount(6);
+    await strip.last().click();
+    await expect.poll(() => root("font-family")).toBe(type);
+    await settle(page);
+    await shoot(page, "linkbio-remix");
+    await page.reload();
+    await expect(strip).toHaveCount(6);
+  });
+
+  test("stickers: dressed in other colours, with a word, behind the texts, and one of your own", async ({ page }) => {
+    await openDesk(page);
+    const count = (await stuck(page)).length;
+    await page.getByRole("tab", { name: "Stickers" }).click();
+    await page.getByRole("button", { name: "Burst", exact: true }).click();
+    const picked = page.getByRole("region", { name: "The picked sticker" });
+    await picked.getByRole("textbox", { name: "Word on the sticker" }).fill("Sale");
+    // Typed key by key, as people do it.
+    const colour = picked.getByRole("textbox", { name: "Colour", exact: true });
+    await colour.fill("");
+    await colour.pressSequentially("#3355ff");
+    const size = picked.getByRole("textbox", { name: "Size" }).or(picked.getByRole("spinbutton", { name: "Size" }));
+    await size.fill("");
+    await size.pressSequentially("140");
+    await expect.poll(async () => (await stuck(page)).slice(-1)[0].size).toBe(140);
+    await expect(inside(page).locator(".st").last()).toContainText("Sale");
+    expect(await inside(page).locator(".st").last().innerHTML()).toContain("#3355ff");
+    await picked.getByText("Behind the texts").click();
+    await expect.poll(async () => (await stuck(page)).slice(-1)[0].behind).toBe(true);
+    await settle(page);
+    await shoot(page, "linkbio-stickers");
+    const [files] = await Promise.all([page.waitForEvent("filechooser"), page.getByRole("button", { name: "Use a picture of your own" }).click()]);
+    await files.setFiles(png(300, 200));
+    await expect.poll(async () => (await stuck(page)).length).toBe(count + 2);
+    await expect(inside(page).locator(".st img")).toHaveCount(1);
+  });
+
+  test("a block is carried to its place, and a dropped picture is asked what it is for", async ({ page }) => {
+    await openDesk(page);
+    await page.keyboard.press("a");
+    const heading = await page.locator("#panel-left").getByRole("button", { name: /^Section header/ }).boundingBox();
+    if (!heading) throw new Error("no block to carry");
+    const third = await spot(page, ".blocks > :nth-child(3)");
+    await carry(page, { x: heading.x + 60, y: heading.y + 20 }, { x: third.x, y: third.y - third.height / 2 + 4 });
+    await expect(inside(page).locator(".blocks > :nth-child(3) .hd")).toBeAttached();
+    await page.getByRole("textbox", { name: "Heading" }).fill("Fresh from the desk");
+    await expect(inside(page).locator(".hd")).toHaveText("Fresh from the desk");
+
+    const file = png(320, 240, undefined, "beach.png");
+    await page.locator(".desk").evaluate(
+      (desk, { data, name }) => {
+        const moved = new DataTransfer();
+        moved.items.add(new File([Uint8Array.from(atob(data), (letter) => letter.charCodeAt(0))], name, { type: "image/png" }));
+        for (const type of ["dragenter", "dragover", "drop"]) desk.dispatchEvent(new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer: moved }));
+      },
+      { data: file.buffer.toString("base64"), name: file.name },
+    );
+    const ask = page.getByRole("dialog", { name: "Where should the picture go?" });
+    await expect(ask).toBeVisible();
+    await settle(page);
+    await shoot(page, "linkbio-picture");
+    await ask.getByRole("button", { name: "As the profile picture" }).click();
+    const crop = page.getByRole("dialog", { name: "Crop your picture" });
+    await expect(crop).toBeVisible();
+    await settle(page);
+    await shoot(page, "linkbio-crop");
+    const before = await inside(page).locator(".av img").getAttribute("src");
+    await crop.getByRole("button", { name: "Use picture" }).click();
+    await expect.poll(() => inside(page).locator(".av img").getAttribute("src")).not.toBe(before);
+  });
+
+  test("the address becomes a QR code, a share card and the social preview in the ZIP", async ({ page }) => {
+    await openDesk(page);
+    await page.getByRole("button", { name: "Export", exact: true }).click();
+    const taking = page.getByRole("dialog");
+    await taking.getByRole("tab", { name: "QR code" }).click();
+    await expect(taking.getByRole("button", { name: "Download PNG" })).toBeDisabled();
+    await taking.getByRole("textbox", { name: "Page address" }).fill("https://dot.example.com/links");
+    await expect(taking.getByRole("img", { name: /QR code for/ })).toBeVisible();
+    await settle(page);
+    await shoot(page, "linkbio-qr");
+    const code = pngSize(await bytesOf(await downloaded(page, () => taking.getByRole("button", { name: "Download PNG" }).click())));
+    expect(code.mark).toBe("89504e470d0a1a0a");
+    expect(code.width).toBe(code.height);
+    expect(code.width).toBeGreaterThan(900);
+
+    await taking.getByRole("tab", { name: "Share card" }).click();
+    await expect(taking.getByRole("button", { name: "Download PNG" })).toBeEnabled();
+    await settle(page);
+    await shoot(page, "linkbio-card");
+    const card = pngSize(await bytesOf(await downloaded(page, () => taking.getByRole("button", { name: "Download PNG" }).click())));
+    expect([card.width, card.height]).toEqual([1200, 630]);
+    await taking.getByRole("button", { name: "Use as social preview image" }).click();
+    await taking.getByRole("tab", { name: "The page" }).click();
+    const files = unzipSync(await bytesOf(await downloaded(page, () => taking.getByRole("button", { name: "Download ZIP" }).click())));
+    const names = Object.keys(files);
+    expect(names).toContain("index.html");
+    const social = names.find((name) => name.startsWith("social."));
+    expect(social).toBeTruthy();
+    expect(names.some((name) => /^fonts\/.*\.woff2$/.test(name))).toBe(true);
+    expect(Buffer.from(files["index.html"]).toString()).toContain(`<meta property="og:image" content="https://dot.example.com/links/${social}">`);
+  });
+
+  test("campaign tags are on the links of the file", async ({ page }) => {
+    await openDesk(page);
+    await page.getByRole("tab", { name: "Page", exact: true }).click();
+    await settle(page);
+    await shoot(page, "linkbio-page");
+    await page.getByText("Tag the web links on this page").click();
+    await page.getByRole("textbox", { name: "Source" }).fill("instagram");
+    await page.getByRole("button", { name: "Export", exact: true }).click();
+    const html = await textOf(await downloaded(page, () => page.getByRole("button", { name: "Download index.html" }).click()));
+    expect(html).toMatch(/href="https:\/\/example\.com\/zines\/grumpy-lemon\?utm_source=instagram/);
+    expect(html).toContain('href="mailto:hello@example.com"');
+  });
+
+  test("blocks change places with the keyboard, and a page with nothing on it still helps", async ({ page }) => {
+    await openDesk(page);
+    const [first, second] = await buttons(page);
+    await page.locator("#panel-left .row-grip").first().focus();
+    await page.keyboard.press("Space");
+    await page.waitForTimeout(150);
+    await page.keyboard.press("ArrowDown");
+    await page.waitForTimeout(150);
+    await page.keyboard.press("Space");
+    await expect.poll(async () => (await buttons(page)).slice(0, 2)).toEqual([second, first]);
+    const rows = page.locator("#panel-left .rows > .row");
+    for (let left = await rows.count(); left > 0; left--) {
+      await rows.first().locator(".row-main").click();
+      await page.locator("#panel-left .editor-tools").getByRole("button", { name: /^Delete / }).click();
+      await expect(rows).toHaveCount(left - 1);
+    }
+    await expect(page.getByText("No blocks yet.")).toBeVisible();
+    await expect(inside(page).locator("h1")).toHaveText("Dot Marigold");
+    await shoot(page, "linkbio-desk-empty");
+  });
+
+  test("every control can be pressed and read, in all three sizes and both themes", async ({ page }) => {
+    test.setTimeout(150_000);
+    await openDesk(page);
+    const found: string[] = [];
+    const note = (where: string, list: string[]) => found.push(...list.map((one) => `${where}: ${one}`));
+    for (const [size, viewport] of Object.entries(sizes)) {
+      await page.setViewportSize(viewport);
+      for (const theme of ["light", "dark"] as const) {
+        await page.emulateMedia({ colorScheme: theme });
+        await page.evaluate((dark) => document.documentElement.classList.toggle("dark", dark), theme === "dark");
+        for (const tab of ["Blocks", "Page", "Style", "Stickers"]) {
+          const one = page.getByRole("tab", { name: tab, exact: true });
+          if ((await one.getAttribute("aria-selected")) !== "true") await one.click();
+          if (tab === "Blocks") await row(page, "Sticker sheet no. 4").click();
+          if (tab === "Style") for (const more of await page.locator("#panel-right .more:not([open]) > summary").all()) if (await more.isVisible()) await more.click();
+          await page.waitForTimeout(200);
+          if (theme === "light") note(`${size} ${tab}`, await covered(page));
+          note(`${size} ${theme} ${tab}`, await unread(page));
+          note(`${size} ${tab}`, await overflow(page));
+          await shoot(page, `linkbio-desk-${tab.toLowerCase()}.${size}.${theme}`);
+          if (tab === "Blocks") await page.getByRole("button", { name: "All blocks" }).click();
+        }
+      }
+    }
+    expect(found).toEqual([]);
+  });
+
+  test("the windows can be read in both themes", async ({ page }) => {
+    await openDesk(page);
+    const found: string[] = [];
+    for (const theme of ["light", "dark"] as const) {
+      await page.evaluate((dark) => document.documentElement.classList.toggle("dark", dark), theme === "dark");
+      for (const [name, open] of [
+        ["export", () => page.getByRole("button", { name: "Export", exact: true }).click()],
+        ["qr", () => page.getByRole("tab", { name: "QR code" }).click()],
+        ["card", () => page.getByRole("tab", { name: "Share card" }).click()],
+      ] as const) {
+        await open();
+        await page.waitForTimeout(700);
+        found.push(...(await unread(page, "dialog")).map((one) => `${name} ${theme}: ${one}`));
+        if (theme === "dark") await shoot(page, `linkbio-${name}-dark`);
+      }
+      await page.keyboard.press("Escape");
+      await page.getByRole("button", { name: "Your pages" }).click();
+      await page.waitForTimeout(700);
+      found.push(...(await unread(page, "dialog")).map((one) => `pages ${theme}: ${one}`));
+      await page.keyboard.press("Escape");
+    }
+    expect(found).toEqual([]);
+  });
+});
+
+test("narrow phones in German, Ukrainian and Arabic", async ({ page }) => {
+  test.setTimeout(120_000);
+  await page.setViewportSize({ width: 320, height: 640 });
+  const found: string[] = [];
+  for (const language of ["de", "uk", "ar"]) {
+    await page.goto("/");
+    await page.evaluate((code) => localStorage.setItem("loadout.language", code), language);
+    for (const address of ["/", "/builder/"]) {
+      await page.goto(address);
+      await expect(page.locator("html")).toHaveAttribute("lang", language);
+      await settle(page, 500);
+      found.push(...(await overflow(page)).map((one) => `${address} ${language}: ${one}`));
+      await shoot(page, `linkbio-320-${address === "/" ? "home" : "desk"}-${language}`);
+    }
+  }
+  expect(found).toEqual([]);
+});

@@ -1,5 +1,5 @@
 "use client";
-import { useCallback, useSyncExternalStore } from "react";
+import { useCallback, useRef, useState, useSyncExternalStore } from "react";
 
 const never = () => () => undefined;
 
@@ -26,6 +26,29 @@ export function useMedia(query: string): boolean {
     () => window.matchMedia(query).matches,
     () => false,
   );
+}
+
+/**
+ * Runs one thing at a time. The second half of a double click neither starts it again nor stops it.
+ */
+export function useOnce(failed: (error: unknown) => void): { busy: boolean; once: (work: () => unknown) => Promise<void> } {
+  const [busy, setBusy] = useState(false);
+  const running = useRef(false);
+  const once = async (work: () => unknown) => {
+    if (running.current) return;
+    running.current = true;
+    setBusy(true);
+    const pause = new Promise((done) => setTimeout(done, 600));
+    try {
+      await work();
+    } catch (error) {
+      failed(error);
+    }
+    await pause;
+    running.current = false;
+    setBusy(false);
+  };
+  return { busy, once };
 }
 
 export const calm = (): boolean => window.matchMedia("(prefers-reduced-motion: reduce)").matches;

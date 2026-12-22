@@ -12,8 +12,8 @@ export function Title({ name, onName }: { name: string; onName: (name: string) =
   useLocale();
   const [before, after = ""] = t("The link in the bio of {name}", { name: HERE }).split(HERE);
   const empty = t("somebody new");
-  // The fat face is wider than the average the estimate was made for.
-  const fit = { "--em": Math.max(3, wordWidth(name || empty) * 1.04 + 0.3).toFixed(2) } as CSSProperties;
+  // The fat face is a little narrower than the average the estimate was made for.
+  const fit = { "--em": Math.max(3, wordWidth(name || empty) * 0.92 + 0.12).toFixed(2) } as CSSProperties;
   return (
     <h1 className="title" translate="no">
       {before.trim() ? <span>{before} </span> : null}

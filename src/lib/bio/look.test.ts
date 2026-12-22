@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { buttonContrast, repaired, textContrast } from "./checks";
 import { contrast, fixContrast, lowest, mix, readableOn } from "./color";
-import { backgroundSamples, buttonFill, buttonSurfaces, mutedText, readableAlternative } from "./look";
+import { backgroundSamples, buttonFill, buttonSurfaces, cardFill, mutedText, readableAlternative } from "./look";
 import { fromLch, toLch } from "./oklch";
 import { PATTERNS, patternCss, patternPicture, patternSurfaces } from "./patterns";
 import { type Look, remix, surprise } from "./remix";
@@ -13,7 +13,12 @@ import type { Theme } from "./types";
 function texts(theme: Theme): Record<string, number> {
   const quiet = mutedText(theme);
   const alpha = Number(/,([\d.]+)\)$/.exec(quiet)?.[1] ?? 1);
+  // A card on the page, and another one on that card.
+  const [r, g, b, a] = (cardFill(theme).match(/[\d.]+/g) ?? []).map(Number);
+  const card = `#${[r, g, b].map((one) => one.toString(16).padStart(2, "0")).join("")}`;
+  const once = backgroundSamples(theme).map((one) => mix(one, card, a));
   return {
+    card: lowest(theme.colors.text, [...once, ...once.map((one) => mix(one, card, a))]),
     text: lowest(theme.colors.text, backgroundSamples(theme)),
     quiet: Math.min(...backgroundSamples(theme).map((one) => contrast(quiet.startsWith("#") ? quiet : mix(one, theme.colors.text, alpha), one))),
     button: lowest(theme.colors.buttonText, buttonSurfaces(theme)),
@@ -126,6 +131,17 @@ describe("contrast", () => {
     const on = (type: Theme["background"]["type"]): Theme => ({ ...DEFAULT_THEME, background: { ...DEFAULT_THEME.background, type }, button: { style: "outline", shape: "pill" } });
     expect(buttonFill(on("pattern"))).toBe(DEFAULT_THEME.background.color);
     expect(buttonFill(on("gradient"))).toBeNull();
+  });
+
+  it("calms a pattern below the texts of a card", () => {
+    const alpha = (theme: Theme) => Number(/,([\d.]+)\)$/.exec(cardFill(theme))?.[1]);
+    const picnic = cloneTheme(DEFAULT_THEME);
+    expect(picnic.background.type).toBe("pattern");
+    expect(alpha(picnic)).toBeGreaterThan(0.7);
+    expect(alpha({ ...picnic, background: { ...picnic.background, type: "color" } })).toBeLessThan(0.6);
+    // A grey text on white, just readable: the card must not take away what little there is.
+    const pale: Theme = { ...picnic, background: { ...picnic.background, type: "color", color: "#ffffff" }, colors: { ...picnic.colors, text: "#767676" } };
+    expect(cardFill(pale)).toBe("rgba(255,255,255,0.4)");
   });
 
   it("goes to lightness, chroma and hue and back", () => {

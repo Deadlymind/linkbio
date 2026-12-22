@@ -4,7 +4,7 @@ import { wrap } from "./card";
 import { EXAMPLES, getExample } from "./examples";
 import { exportSingle, exportZip } from "./export";
 import v1 from "./fixtures/page-v1.json";
-import { composition, requests } from "./measure";
+import { composition, requests, shares } from "./measure";
 import { normalizeDoc } from "./normalize";
 import type { PageDoc } from "./types";
 import { buildVCard, vcardFileName } from "./vcard";
@@ -45,6 +45,16 @@ describe("the single file", () => {
     expect(parts.fonts).toBeGreaterThan(2 * 1200);
     expect(parts.stickers).toBeGreaterThan(1000);
     expect(composition((await exportSingle({ ...page(), stickers: [] })).html).stickers).toBe(0);
+  });
+
+  it("gives shares that add up to a hundred, and calls nothing that is there nothing", async () => {
+    for (const { build } of EXAMPLES) {
+      const list = shares(composition((await exportSingle(build())).html));
+      expect(list.reduce((sum, one) => sum + one.percent, 0)).toBe(100);
+      expect(list.every((one) => one.percent >= 1 && one.bytes > 0)).toBe(true);
+    }
+    expect(shares({ fonts: 99_990, pictures: 4, stickers: 3, text: 3, script: 0, total: 100_000 }).map((one) => one.percent)).toEqual([97, 1, 1, 1]);
+    expect(shares({ fonts: 1, pictures: 1, stickers: 1, text: 0, script: 0, total: 3 }).map((one) => one.percent)).toEqual([34, 33, 33]);
   });
 
   it("does not hold what is hidden", async () => {

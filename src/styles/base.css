@@ -247,6 +247,22 @@ a:hover {
   box-shadow: 0 1px 2px rgb(var(--contact) / 0.45);
   transform: none;
 }
+/* For the one thing that is there to be pressed often. */
+.btn-lime {
+  background: var(--lime);
+  color: var(--plum);
+  font-weight: 750;
+}
+.btn-lime:hover {
+  background: #dcf768;
+}
+.btn-ink {
+  background: var(--ink);
+  color: var(--paper);
+}
+.btn-ink:hover {
+  background: color-mix(in srgb, var(--ink) 84%, var(--accent));
+}
 .btn:disabled,
 .btn[aria-disabled="true"] {
   cursor: not-allowed;

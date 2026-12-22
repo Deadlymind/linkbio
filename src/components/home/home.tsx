@@ -2,16 +2,18 @@
 import { Undo2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { type MouseEvent, useCallback, useEffect, useRef, useState } from "react";
+import { type MouseEvent, useEffect, useRef, useState } from "react";
 import { t } from "@/i18n";
 import { type Point, useCarry } from "@/components/page/carry";
 import { Phone } from "@/components/page/phone";
-import { type Phase, Stage, type StageHandle, type StickerChange, stickerName } from "@/components/page/stage";
+import { type Cargo, drawCargo } from "@/components/page/cargo";
+import { Stage, type StageHandle } from "@/components/page/stage";
 import { StickerBar } from "@/components/page/sticker-bar";
+import { useStickers } from "@/components/page/stickers";
 import { useAddresses } from "@/components/page/urls";
 import { toast, useCommands, useDraft, useHistory } from "@/kit";
 import { uid } from "@/lib/bio/defaults";
-import { addLinks, addSticker, changeSticker, dress, dressAs, hasRoom, insertBlocks, makeSticker, removeSticker } from "@/lib/bio/edit";
+import { addLinks, dressAs, insertBlocks, lookOf, makeSticker, wearLook } from "@/lib/bio/edit";
 import { getExample } from "@/lib/bio/examples";
 import { normalizeDoc } from "@/lib/bio/normalize";
 import { surprise } from "@/lib/bio/remix";
@@ -24,7 +26,7 @@ import { useLocale } from "@/use-locale";
 import { Care } from "./care";
 import { Fan } from "./fan";
 import { Paste } from "./paste";
-import { type Cargo, drawCargo, Table } from "./table";
+import { Table } from "./table";
 import { Title } from "./title";
 
 const SAMPLE = "illustrator";
@@ -36,10 +38,8 @@ export function Home() {
   const router = useRouter();
   const { value: doc, set, amend, undo, redo, canUndo, canRedo, reset } = useHistory<PageDoc>(sample);
   const [kept, setKept] = useState(false);
-  const [picked, setPicked] = useState<string | null>(null);
-  const [said, setSaid] = useState("");
   const stage = useRef<StageHandle>(null);
-  const added = useRef(0);
+  const { picked, one, pick, change, peel, stick, said, say } = useStickers({ doc, set, amend, stage });
   const saved = useRef<{ of: PageDoc; id: string } | null>(null);
   const addresses = useAddresses();
   const changed = canUndo || kept;
@@ -56,34 +56,17 @@ export function Home() {
   // The texts of the sample follow the language of the page until somebody changes them.
   useEffect(() => amend(refreshStarter), [lang, amend]);
 
-  const one = picked ? doc.stickers.find((sticker) => sticker.id === picked) : undefined;
   const wearing = getPreset(doc.theme.preset);
   const preset = wearing && sameLook(doc.theme, wearing.theme) ? wearing.id : "";
-
-  const change = useCallback(
-    (id: string, to: StickerChange, phase: Phase = "once") => {
-      if (phase === "go") amend((now) => changeSticker(now, id, to));
-      else set((now) => changeSticker(now, id, to), phase === "once" ? `sticker ${id}` : undefined);
-    },
-    [set, amend],
-  );
-  const peel = useCallback(
-    (id: string) => {
-      set((now) => removeSticker(now, id));
-      setPicked(null);
-      setSaid(t("The sticker is off."));
-    },
-    [set],
-  );
 
   const putOn = (id: string) => {
     if (id === preset) return;
     set((now) => dressAs(now, id));
   };
   const remix = () => {
-    const look = surprise(Math.floor(Math.random() * 2 ** 31), { theme: doc.theme, avatarShape: doc.profile.avatarShape });
-    set((now) => ({ ...dress(now, look.theme), profile: { ...now.profile, avatarShape: look.avatarShape } }));
-    setSaid(t("The page has a new look."));
+    const look = surprise(Math.floor(Math.random() * 2 ** 31), lookOf(doc));
+    set((now) => wearLook(now, look));
+    say(t("The page has a new look."));
   };
 
   const drop = (cargo: Cargo, at: Point | null, byKey: boolean) => {
@@ -92,24 +75,13 @@ export function Home() {
       return;
     }
     if (cargo.load === "sticker") {
-      const spot = at ? stage.current?.spot(at.x, at.y) : stage.current?.middle(added.current);
-      if (!spot) return;
-      if (!hasRoom(doc)) {
-        toast(t("The page is full: it holds 60 stickers. Peel one off first."));
-        return;
-      }
-      const fresh = makeSticker(cargo.art, spot, added.current);
-      added.current += 1;
-      set((now) => addSticker(now, fresh));
-      setPicked(fresh.id);
-      setSaid(t("{sticker} is on the page. Arrow keys move it, plus and minus change its size, R turns it, Delete peels it off.", { sticker: stickerName(fresh) }));
-      if (byKey) requestAnimationFrame(() => requestAnimationFrame(() => stage.current?.focusSticker(fresh.id)));
+      stick((spot, count) => makeSticker(cargo.art, spot, count), at, byKey);
       return;
     }
     const gap = at ? stage.current?.gap(at.x, at.y) : stage.current?.between();
     const block = cargo.make();
     set((now) => insertBlocks(now, [block], gap?.before ?? null));
-    setPicked(null);
+    pick(null);
     requestAnimationFrame(() => requestAnimationFrame(() => stage.current?.reveal(block.id)));
   };
   const { held, handle, ghost } = useCarry<Cargo>({ stage, load: (cargo) => cargo.load, draw: drawCargo, onDrop: drop });
@@ -162,7 +134,7 @@ export function Home() {
         </div>
         <div className="hero-phone">
           <Phone>
-            <Stage ref={stage} doc={doc} addresses={addresses} title={t("The page on the phone")} picked={picked} onPick={setPicked} onSticker={change} onRemove={peel} />
+            <Stage ref={stage} doc={doc} addresses={addresses} title={t("The page on the phone")} picked={picked} onPick={pick} onSticker={change} onRemove={peel} />
           </Phone>
           {bar("bar-phone")}
         </div>

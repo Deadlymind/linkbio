@@ -1,10 +1,10 @@
 /** The styles of a page. Only what the page uses goes into it, so a small page is a small file. */
 import { contrast, mix, readableOn, rgba } from "./color";
 import { type FontDef, fontStack, getFont } from "./fonts";
-import { baseBackground, buttonFill, mutedText, SOFT } from "./look";
+import { baseBackground, buttonFill, cardFill, mutedText, SOFT } from "./look";
 import { patternCss } from "./patterns";
 import { wordWidth } from "./stickers";
-import type { ButtonShape, PageDoc } from "./types";
+import type { AvatarShape, ButtonShape, PageDoc } from "./types";
 
 export interface CssOptions {
   /**
@@ -40,6 +40,21 @@ function outline(count: number, far: (at: number) => number): string {
 }
 const FLOWER = outline(72, (at) => 0.905 + 0.095 * Math.cos(at * Math.PI * 2 * 8));
 const BURST = outline(28, (at) => (Math.round(at * 28) % 2 ? 0.86 : 1));
+
+/** The outline of the profile picture. */
+export const AVATAR_OUTLINE: Record<AvatarShape, { borderRadius: string } | { clipPath: string }> = {
+  circle: { borderRadius: "50%" },
+  rounded: { borderRadius: "26%" },
+  square: { borderRadius: "4px" },
+  blob: { borderRadius: "42% 58% 55% 45%/48% 42% 58% 52%" },
+  arch: { borderRadius: "50% 50% 12% 12%" },
+  flower: { clipPath: FLOWER },
+  burst: { clipPath: BURST },
+};
+const avatarRule = (shape: AvatarShape): string => {
+  const outline = AVATAR_OUTLINE[shape];
+  return `.av--${shape}{${"clipPath" in outline ? `clip-path:${outline.clipPath}` : `border-radius:${outline.borderRadius}`}}`;
+};
 
 /** How wide the longest word of the name is, in letters of one em, so that it never runs out of the page. */
 function widestWord(name: string, wide: number): number {
@@ -105,7 +120,7 @@ export function pageCss(doc: PageDoc, used: ReadonlySet<string>, options: CssOpt
     `--text:${colors.text}`,
     `--muted:${mutedText(theme)}`,
     `--line:${rgba(colors.text, 0.18)}`,
-    `--card:${rgba(colors.text, 0.07)}`,
+    `--card:${cardFill(theme)}`,
     `--accent:${colors.accent}`,
     `--on-accent:${readableOn(colors.accent)}`,
     `--btn:${fill}`,
@@ -158,7 +173,7 @@ export function pageCss(doc: PageDoc, used: ReadonlySet<string>, options: CssOpt
     has(
       "av",
       `.av{display:block;width:var(--av);height:var(--av);margin:0 auto 14px}.av img{display:block;width:100%;height:100%;object-fit:cover;border-radius:inherit;clip-path:inherit}` +
-        { circle: ".av--circle{border-radius:50%}", rounded: ".av--rounded{border-radius:26%}", square: ".av--square{border-radius:4px}", blob: ".av--blob{border-radius:42% 58% 55% 45%/48% 42% 58% 52%}", arch: ".av--arch{border-radius:999px 999px 14px 14px}", flower: `.av--flower{clip-path:${FLOWER}}`, burst: `.av--burst{clip-path:${BURST}}` }[profile.avatarShape],
+        avatarRule(profile.avatarShape),
     ),
     has("av--ring", profile.avatarShape === "flower" || profile.avatarShape === "burst" ? `.av--ring{padding:4px;background:var(--accent)}` : `.av--ring{padding:4px;border:2px solid var(--accent)}`),
     has("name", `.name{margin:0;font-family:var(--font-h);font-weight:var(--bold-h);font-size:${scale}em;font-size:min(${scale}em,calc(100cqw/${word.toFixed(2)}));line-height:1.12;text-wrap:balance}`),

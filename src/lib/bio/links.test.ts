@@ -24,6 +24,13 @@ describe("readLinks", () => {
       "🍋 Lemons = https://example.com/lemons",
     ]));
 
+  it("does not take the comma or the semicolon before an address for a part of the name", () =>
+    expect(read("Write to the kitchen, jam@example.com\nPodcast, episode 12; https://example.com/podcast/12\nShop – www.example.com/shop")).toEqual([
+      "Write to the kitchen = jam@example.com",
+      "Podcast, episode 12 = https://example.com/podcast/12",
+      "Shop = www.example.com/shop",
+    ]));
+
   it("keeps a line above several named links as a heading", () =>
     expect(read("Listen:\n- Spotify https://open.spotify.com/artist/1\n- Bandcamp https://example.bandcamp.com\nWatch\nLive in Ghent https://vimeo.com/76979871")).toEqual(["# Listen", "Spotify = https://open.spotify.com/artist/1", "Bandcamp = https://example.bandcamp.com", "# Watch", "Live in Ghent = https://vimeo.com/76979871"]));
 
@@ -41,7 +48,7 @@ describe("readLinks", () => {
   });
 
   it("does not take a comma in an address for a table", () => {
-    expect(read("https://example.com/map/52.1,4.3")).toEqual(["52.1,4.3 = https://example.com/map/52.1,4.3"].map(() => "example.com = https://example.com/map/52.1,4.3"));
+    expect(read("https://example.com/map/52.1,4.3")).toEqual(["example.com = https://example.com/map/52.1,4.3"]);
     expect(read("https://example.com/a, https://example.com/b https://example.com/c")).toHaveLength(3);
   });
 
@@ -49,7 +56,7 @@ describe("readLinks", () => {
     const { entries, skipped } = readLinks("My shop htps://example.com/shop\njavascript:alert(1)\nCall me maybe\nftp://example.com/x");
     expect(entries).toHaveLength(1);
     expect(entries[0]).toMatchObject({ title: "My shop", url: "https://example.com/shop" });
-    expect(skipped.map((one) => one.line)).toEqual(["javascript:alert(1)", "Call me maybe", "ftp://example.com/x"].filter((line) => line !== "Call me maybe"));
+    expect(skipped.map((one) => one.line)).toEqual(["javascript:alert(1)", "ftp://example.com/x"]);
     expect(skipped[0].reason).toContain("javascript:");
   });
 

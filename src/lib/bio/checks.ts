@@ -95,7 +95,7 @@ export function reviewDoc(doc: PageDoc): Issue[] {
   if (!pageDescription(doc)) add("info", "page", t("Add a description so search engines and link previews have something to show."));
   if (!settings.url.trim()) {
     add("info", "page", t("No page address set yet. Add it for a canonical link, share previews and the QR code."));
-    if (settings.socialImageId) add("warning", "page", t("The social preview image needs the page address to work. Set it in Settings."));
+    if (settings.socialImageId) add("warning", "page", t("The social preview image needs the page address to work. Set it under “Page”."));
   } else {
     const checked = checkUrl(settings.url, { webOnly: true });
     if (!checked.ok) add("error", "page", `${t("Page address")}: ${checked.message}`);

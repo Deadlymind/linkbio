@@ -1,9 +1,9 @@
 "use client";
 import { useDeferredValue, useMemo, useState } from "react";
-import { plural, t } from "@/i18n";
-import { iconSvg } from "@/lib/bio/icons";
-import { type FoundHeading, type FoundLink, iconFor, isHeading, readLinks, shortUrl } from "@/lib/bio/links";
+import { Found } from "@/components/page/found";
+import { type FoundHeading, type FoundLink, isHeading, readLinks } from "@/lib/bio/links";
 import type { PageDoc } from "@/lib/bio/types";
+import { plural, t } from "@/i18n";
 import { useLocale } from "@/use-locale";
 
 /** A list as people really keep it: notes, Markdown, a table row, the same address twice. */
@@ -11,9 +11,9 @@ const sample = () =>
   [
     `${t("Sunday market, stall 7")}: https://example.com/market`,
     `- [${t("Jam recipes")}](https://example.com/jam)`,
-    "https://www.youtube.com/@example",
-    "instagram.com/example",
-    `${t("Write to me")}, hello@example.com`,
+    "https://www.tiktok.com/@example",
+    `${t("Write to the kitchen")}, jam@example.com`,
+    `${t("Podcast, episode 12")}; https://example.com/podcast/12`,
     "https://example.com/market?utm_source=old-newsletter",
     t("ask Mo about the van"),
   ].join("\n");
@@ -24,8 +24,8 @@ export function Paste({ doc, onAdd }: { doc: PageDoc; onAdd: (entries: (FoundLin
   const [own, setOwn] = useState<string | null>(null);
   const text = own ?? sample();
   const late = useDeferredValue(text);
-  const { entries, skipped } = useMemo(() => readLinks(late, doc), [late, doc]);
-  const fresh = entries.filter((one) => isHeading(one) || !one.double);
+  const list = useMemo(() => readLinks(late, doc), [late, doc]);
+  const fresh = list.entries.filter((one) => isHeading(one) || !one.double);
   const links = fresh.filter((one) => !isHeading(one)).length;
   return (
     <section className="paste-part" aria-labelledby="paste-title">
@@ -41,32 +41,7 @@ export function Paste({ doc, onAdd }: { doc: PageDoc; onAdd: (entries: (FoundLin
         <p className="legend" aria-live="polite">
           {links ? plural(links, "{count} button for your page", "{count} buttons for your page") : t("No links found yet")}
         </p>
-        <ul data-user-content="">
-          {entries.map((one) =>
-            isHeading(one) ? (
-              <li key={one.id} className="found-heading">
-                {one.heading}
-              </li>
-            ) : (
-              <li key={one.id} className={one.double ? "is-double" : undefined}>
-                <span aria-hidden="true" dangerouslySetInnerHTML={{ __html: iconSvg(iconFor(one.title, one.url), { size: 21 }) }} />
-                <span>
-                  <strong>{one.title}</strong>
-                  <small>{one.double === "list" ? t("Twice in the list, left out") : one.double === "page" ? t("Already on the page, left out") : shortUrl(one.url)}</small>
-                </span>
-              </li>
-            ),
-          )}
-          {skipped.map((one) => (
-            <li key={one.line} className="is-double">
-              <span aria-hidden="true" dangerouslySetInnerHTML={{ __html: iconSvg("circle-help", { size: 21 }) }} />
-              <span>
-                <strong>{one.line}</strong>
-                <small>{one.reason}</small>
-              </span>
-            </li>
-          ))}
-        </ul>
+        <Found list={list} left />
         <button type="button" className="btn btn-plum" onClick={() => onAdd(fresh)} disabled={!links}>
           {links ? plural(links, "Put {count} link on the page", "Put {count} links on the page") : t("Paste a link to begin")}
         </button>

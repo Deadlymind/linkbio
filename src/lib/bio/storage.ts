@@ -17,6 +17,8 @@ const CURRENT_KEY = "linkbio:current";
 const LS_PREFIX = "linkbio:doc:";
 
 let dbPromise: Promise<IDBDatabase | null> | null = null;
+/** The open database, for a page that is closing and cannot wait for anything. */
+let opened: IDBDatabase | null = null;
 
 function openDb(): Promise<IDBDatabase | null> {
   if (dbPromise) return dbPromise;
@@ -31,12 +33,17 @@ function openDb(): Promise<IDBDatabase | null> {
       };
       req.onsuccess = () => {
         const db = req.result;
+        const forget = () => {
+          dbPromise = null;
+          opened = null;
+        };
         // The browser closes a database when its data is cleared. The next access opens it again.
-        db.onclose = () => (dbPromise = null);
+        db.onclose = forget;
         db.onversionchange = () => {
           db.close();
-          dbPromise = null;
+          forget();
         };
+        opened = db;
         resolve(db);
       };
       req.onerror = () => resolve(null);
@@ -139,6 +146,24 @@ export async function saveDoc(doc: PageDoc, seen: number | null = null): Promise
   tx.objectStore(META).put(metaOf(clean));
   await finished;
   return true;
+}
+
+/** Stores the page without waiting for anything first, for a window that is about to close. */
+export function saveNow(doc: PageDoc): void {
+  const clean = pruned(doc);
+  try {
+    if (!opened) {
+      localStorage.setItem(LS_PREFIX + clean.id, JSON.stringify(clean));
+      return;
+    }
+    const tx = opened.transaction([DOCS, META], "readwrite");
+    tx.objectStore(DOCS).put(clean);
+    tx.objectStore(META).put(metaOf(clean));
+    // Without this the browser waits for the window before it stores anything, and one that closes never answers.
+    tx.commit?.();
+  } catch {
+    // Nobody is left to tell. The last regular write is still there.
+  }
 }
 
 export async function deleteDoc(id: string): Promise<void> {
