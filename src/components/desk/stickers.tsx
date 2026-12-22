@@ -1,5 +1,5 @@
 "use client";
-import { ArrowDownToLine, ArrowUpToLine, Copy, ImagePlus, Trash2 } from "lucide-react";
+import { ArrowDownToLine, ArrowUpToLine, Check, Copy, ImagePlus, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { Art } from "@/components/page/art";
 import { type Hand, StickerSheet } from "@/components/page/cargo";
@@ -43,6 +43,9 @@ function Picked({ doc, one, desk, stickers }: { doc: PageDoc; one: Sticker; desk
           </button>
           <button type="button" className="icon-button" title={t("Peel off")} aria-label={t("Peel off")} onClick={() => stickers.peel(one.id)}>
             <Trash2 size={20} aria-hidden="true" />
+          </button>
+          <button type="button" className="icon-button" title={t("Done")} aria-label={t("Done")} onClick={() => stickers.pick(null)}>
+            <Check size={21} aria-hidden="true" />
           </button>
         </div>
       </div>

@@ -47,6 +47,7 @@
   /* As wide as the name next to it, which is there only to be measured. */
   width: 0;
   min-width: 100%;
+  padding: 0;
   border: 0;
   background: none;
   letter-spacing: inherit;

@@ -116,7 +116,7 @@ export function Home() {
     { id: "remix", title: t("Remix"), group: t("Page"), also: "surprise look theme", run: remix },
   ]);
 
-  const bar = (className: string) => (one ? <StickerBar one={one} className={className} onChange={(to) => change(one.id, to)} onRemove={() => peel(one.id)} /> : null);
+  const bar = (className: string) => (one ? <StickerBar one={one} className={className} onChange={(to) => change(one.id, to)} onRemove={() => peel(one.id)} onDone={() => pick(null)} /> : null);
 
   return (
     <>

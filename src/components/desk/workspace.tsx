@@ -326,6 +326,8 @@ export function Workspace() {
   ];
   /** Without room for both, the side that is not open has no open tab. */
   const lit = (side: "left" | "right") => wide || (open ?? (phone ? null : "left")) === side;
+  /** The panel shows all there is to set for the picked sticker. A bar on the page would only say it twice. */
+  const dressing = right === "stickers" && lit("right");
 
   const sizes: ReactNode = SIZES.map(({ size: value, name, Icon }) => (
     <button key={value} type="button" className="icon-button" aria-pressed={size === value} aria-label={t(name)} title={t(name)} onClick={() => setSize(value)}>
@@ -388,7 +390,9 @@ export function Workspace() {
           </Phone>
           {ready ? null : <p className="middle-wait">Opening your page…</p>}
         </div>
-        {stickers.one ? <StickerBar one={stickers.one} className="middle-bar" onChange={(change) => stickers.one && stickers.change(stickers.one.id, change)} onRemove={() => stickers.one && stickers.peel(stickers.one.id)} /> : null}
+        {stickers.one && !dressing ? (
+          <StickerBar one={stickers.one} className="middle-bar" onChange={(change) => stickers.one && stickers.change(stickers.one.id, change)} onRemove={() => stickers.one && stickers.peel(stickers.one.id)} onDone={() => stickers.pick(null)} />
+        ) : null}
       </div>
 
       <button type="button" className="sheet-grip" onClick={() => setTall((now) => !now)} aria-expanded={tall} aria-label={tall ? t("Make the sheet smaller") : t("Make the sheet larger")} />

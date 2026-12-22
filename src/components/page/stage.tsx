@@ -266,6 +266,7 @@ export function Stage({ ref, doc, addresses, title, selected = null, onSelect, p
         const document = inside();
         if (!document) return;
         document.defaultView?.scrollTo(0, 0);
+        document.body.classList.remove("is-set");
         document.body.classList.add("is-static");
         void document.body.offsetHeight;
         document.body.classList.remove("is-static");
@@ -391,7 +392,14 @@ export function Stage({ ref, doc, addresses, title, selected = null, onSelect, p
   const shown = new Set(["profile", ...doc.blocks.filter((block) => block.visible).map((block) => block.id)]);
 
   return (
-    <div className={`stage ${mark.over ? "is-over" : ""}`} data-preview="">
+    <div
+      className={`stage ${mark.over ? "is-over" : ""}`}
+      data-preview=""
+      onClick={(event) => {
+        // On a phone the page on the home page takes no presses itself, so that a finger can scroll past it.
+        if (!(event.target as Element).closest(".held")) onPick?.(null);
+      }}
+    >
       <div className="stage-in">
         <iframe ref={frame} title={title} sandbox="allow-same-origin" srcDoc={first} onLoad={() => setOpened((count) => count + 1)} />
         {onSticker ? (

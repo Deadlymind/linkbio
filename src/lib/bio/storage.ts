@@ -44,7 +44,7 @@ function openDb(): Promise<IDBDatabase | null> {
           forget();
         };
         opened = db;
-        resolve(db);
+        void bringOver(db).then(() => resolve(db));
       };
       req.onerror = () => resolve(null);
       req.onblocked = () => resolve(null);
@@ -53,6 +53,37 @@ function openDb(): Promise<IDBDatabase | null> {
     }
   });
   return dbPromise;
+}
+
+/** Opens the storage before anything has to be written, so that a window can store its page in the moment it closes. */
+export const wakeStorage = (): void => void openDb();
+
+/**
+ * Pages in localStorage: from a window that closed before the database was open, or from a time
+ * when there was none. They move to the others. One that cannot be read stays where it is.
+ */
+async function bringOver(db: IDBDatabase): Promise<void> {
+  try {
+    for (const key of Object.keys(localStorage)) {
+      if (!key.startsWith(LS_PREFIX)) continue;
+      try {
+        const doc = normalizeDoc(JSON.parse(localStorage.getItem(key) ?? "null"));
+        const tx = db.transaction([DOCS, META], "readwrite");
+        const finished = done(tx);
+        const stored = (await request(tx.objectStore(META).get(doc.id))) as DocMeta | undefined;
+        if (!stored || stored.updatedAt < doc.updatedAt) {
+          tx.objectStore(DOCS).put(doc);
+          tx.objectStore(META).put(metaOf(doc));
+        }
+        await finished;
+        localStorage.removeItem(key);
+      } catch {
+        // It stays, and the others still move.
+      }
+    }
+  } catch {
+    // Without localStorage there is nothing to move.
+  }
 }
 
 function done(tx: IDBTransaction): Promise<void> {

@@ -1,6 +1,6 @@
 // Hands and eyes for the tests of this app: the page on the phone, the workspace around it, and the files that come out.
 import { readFileSync } from "node:fs";
-import { type Download, expect, type Page } from "@playwright/test";
+import { type Download, expect, type Locator, type Page } from "@playwright/test";
 import { settle } from "./site";
 
 export const HOME = "The page on the phone";
@@ -52,8 +52,32 @@ export async function stuck(page: Page, title = DESK): Promise<{ id: string; x: 
   }, title);
 }
 
+/** The one sticker that was not there before. Stickers stand in the page where their block is, not in the order they came. */
+export async function fresh(page: Page, before: { id: string }[], title = DESK) {
+  const known = new Set(before.map((one) => one.id));
+  const added = async () => (await stuck(page, title)).filter((one) => !known.has(one.id));
+  await expect.poll(async () => (await added()).length).toBe(1);
+  return (await added())[0];
+}
+/** A sticker as it is now. */
+export async function now(page: Page, id: string, title = DESK) {
+  const found = (await stuck(page, title)).find((one) => one.id === id);
+  if (!found) throw new Error("the sticker is gone");
+  return found;
+}
+
+/** The middle of something in the window. It has to be in sight, or the mouse would press beside the page. */
+export async function middle(page: Page, part: Locator): Promise<{ x: number; y: number }> {
+  await part.scrollIntoViewIfNeeded();
+  const box = await part.boundingBox();
+  if (!box) throw new Error("it is not on the screen");
+  return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+}
+
 /** Carries something with the mouse, as a hand does: down, a few steps, up. */
 export async function carry(page: Page, from: { x: number; y: number }, to: { x: number; y: number }): Promise<void> {
+  const size = page.viewportSize();
+  if (size && (from.x < 0 || from.y < 0 || from.x > size.width || from.y > size.height)) throw new Error(`nothing to take at ${from.x}, ${from.y}: that is outside of the window`);
   await page.mouse.move(from.x, from.y);
   await page.mouse.down();
   for (let step = 1; step <= 8; step++) await page.mouse.move(from.x + ((to.x - from.x) * step) / 8, from.y + ((to.y - from.y) * step) / 8);

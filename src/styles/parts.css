@@ -16,7 +16,7 @@
 }
 .phone-screen {
   position: relative;
-  overflow: clip;
+  overflow: hidden;
   border-radius: calc(46px * var(--scale));
   /* Keeps the round corners over a moving frame in Safari. */
   isolation: isolate;

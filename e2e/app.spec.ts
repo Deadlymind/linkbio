@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Locator, type Page, test } from "@playwright/test";
 import { unzipSync } from "fflate";
-import { buttons, bytesOf, carry, downloaded, HOME, inside, kept, openDesk, pngSize, published, redo, row, spot, storeOld, stuck, textOf, undo } from "./bio";
+import { buttons, bytesOf, carry, downloaded, fresh, HOME, inside, kept, middle, now, openDesk, pngSize, published, redo, row, spot, storeOld, stuck, textOf, undo } from "./bio";
 import { png, type Sample } from "./samples";
 import { covered, overflow, settle, shoot, sizes, watch } from "./site";
 
@@ -50,14 +50,15 @@ test.describe("the home page", () => {
     await page.keyboard.press("Enter");
     // It lands in view, and the arrow keys are its own at once.
     await expect.poll(at).toMatch(/^Grumpy lemon, on /);
-    const [first] = (await stuck(page, HOME)).slice(-1);
-    expect(before.map((one) => one.id)).not.toContain(first.id);
-    for (let press = 0; press < 5; press++) await page.keyboard.press("ArrowLeft");
-    await expect.poll(async () => Math.round(first.x - (await stuck(page, HOME)).slice(-1)[0].x)).toBeGreaterThanOrEqual(14);
+    const first = await fresh(page, before, HOME);
+    // Not on top of another one, and all of it on the page.
+    for (const one of before) expect(Math.hypot(one.x - first.x, one.y - first.y)).toBeGreaterThan(40);
+    for (let press = 0; press < 5; press++) await page.keyboard.press("ArrowUp");
+    await expect.poll(async () => Math.round(first.y - (await now(page, first.id, HOME)).y)).toBeGreaterThanOrEqual(14);
     await page.keyboard.press("+");
-    await expect.poll(async () => (await stuck(page, HOME)).slice(-1)[0].size).toBeGreaterThan(first.size);
+    await expect.poll(async () => (await now(page, first.id, HOME)).size).toBeGreaterThan(first.size);
     await page.keyboard.press("b");
-    await expect.poll(async () => (await stuck(page, HOME)).slice(-1)[0].behind).toBe(true);
+    await expect.poll(async () => (await now(page, first.id, HOME)).behind).toBe(true);
     await shoot(page, "linkbio-sticker-keys");
     await page.keyboard.press("Delete");
     await expect.poll(async () => (await stuck(page, HOME)).length).toBe(before.length);
@@ -75,24 +76,24 @@ test.describe("the home page", () => {
   test("a sticker lands where the mouse lets go of it, and beside the phone it goes back", async ({ page }) => {
     await page.goto("/");
     await settle(page);
-    const before = (await stuck(page, HOME)).length;
-    const cat = await page.getByRole("button", { name: "Cat", exact: true }).boundingBox();
-    if (!cat) throw new Error("no cat");
-    const from = { x: cat.x + cat.width / 2, y: cat.y + cat.height / 2 };
+    const before = await stuck(page, HOME);
+    const from = await middle(page, page.getByRole("button", { name: "Strawberry", exact: true }));
     const name = await spot(page, "h1", HOME);
     const to = { x: name.x + 40, y: name.y + 30 };
     await carry(page, from, to);
-    await expect.poll(async () => (await stuck(page, HOME)).length).toBe(before + 1);
-    const [landed] = (await stuck(page, HOME)).slice(-1);
+    const landed = await fresh(page, before, HOME);
     expect(Math.hypot(landed.x - to.x, landed.y - to.y)).toBeLessThan(4);
+    await settle(page);
     await shoot(page, "linkbio-sticker-mouse");
     // Taken again, it moves along.
     await carry(page, landed, { x: landed.x - 70, y: landed.y + 60 });
-    const [moved] = (await stuck(page, HOME)).slice(-1);
-    expect(Math.hypot(moved.x - landed.x + 70, moved.y - landed.y - 60)).toBeLessThan(5);
+    await expect.poll(async () => {
+      const moved = await now(page, landed.id, HOME);
+      return Math.hypot(moved.x - landed.x + 70, moved.y - landed.y - 60);
+    }).toBeLessThan(5);
     await carry(page, from, { x: 8, y: 500 });
     await page.waitForTimeout(400);
-    expect((await stuck(page, HOME)).length).toBe(before + 1);
+    expect((await stuck(page, HOME)).length).toBe(before.length + 1);
   });
 
   test("Remix changes the look and keeps the words, and Undo brings the old look back", async ({ page }) => {
@@ -149,26 +150,33 @@ test.describe("on a phone, with a finger", () => {
   test("a sticker is pressed, or carried up onto the page", async ({ page }) => {
     await page.goto("/");
     await settle(page);
-    const before = (await stuck(page, HOME)).length;
+    const before = await stuck(page, HOME);
     await page.getByRole("button", { name: "Grumpy lemon", exact: true }).tap();
-    await expect.poll(async () => (await stuck(page, HOME)).length).toBe(before + 1);
+    await fresh(page, before, HOME);
+    await settle(page);
     await shoot(page, "linkbio-home-phone-sticker");
+    // The bar of the picked sticker stands where the tabs were. Done brings them back, and so does a press on the page.
+    const bar = page.getByRole("group", { name: "The picked sticker" });
+    await bar.getByRole("button", { name: "Larger" }).tap();
+    await bar.getByRole("button", { name: "Done" }).tap();
+    await expect(bar).toBeHidden();
     for (const tray of ["Outfits", "Blocks"]) {
       await page.getByRole("button", { name: tray, exact: true }).tap();
       await shoot(page, `linkbio-home-phone-${tray.toLowerCase()}`);
     }
     await page.getByRole("button", { name: "Stickers", exact: true }).tap();
-    const cat = await page.getByRole("button", { name: "Cherries", exact: true }).boundingBox();
-    if (!cat) throw new Error("no cherries");
-    const from = { x: cat.x + cat.width / 2, y: cat.y + cat.height / 2 };
-    const to = { x: 200, y: 330 };
+    const lemon = await stuck(page, HOME);
+    const from = await middle(page, page.getByRole("button", { name: "Cherries", exact: true }));
+    const to = { x: 200, y: 520 };
     const finger = await page.context().newCDPSession(page);
     await finger.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [from] });
     for (let step = 1; step <= 10; step++) await finger.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: from.x + ((to.x - from.x) * step) / 10, y: from.y + ((to.y - from.y) * step) / 10 }] });
     await finger.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
-    await expect.poll(async () => (await stuck(page, HOME)).length).toBe(before + 2);
-    const [landed] = (await stuck(page, HOME)).slice(-1);
+    const landed = await fresh(page, lemon, HOME);
     expect(Math.hypot(landed.x - to.x, landed.y - to.y)).toBeLessThan(6);
+    await expect(bar).toBeVisible();
+    await page.touchscreen.tap(66, 560);
+    await expect(bar).toBeHidden();
   });
 
   test("the workspace: edit in the sheet, see it on the page, export", async ({ page }) => {
@@ -189,7 +197,9 @@ test.describe("on a phone, with a finger", () => {
     await shoot(page, "linkbio-desk-phone-edit");
     await page.getByRole("tab", { name: "Stickers" }).tap();
     await page.getByRole("button", { name: "Cat", exact: true }).tap();
-    await expect(page.getByRole("group", { name: "The picked sticker" })).toBeVisible();
+    await expect(page.getByRole("region", { name: "The picked sticker" })).toBeVisible();
+    // The sheet has all of its settings already.
+    await expect(page.getByRole("group", { name: "The picked sticker" })).toBeHidden();
     await settle(page);
     await shoot(page, "linkbio-desk-phone-stickers");
     await page.getByRole("tab", { name: "Style" }).tap();
@@ -306,6 +316,19 @@ test.describe("the workspace", () => {
     expect(problems).toEqual([]);
   });
 
+  test("a page from the small storage moves to the others", async ({ page }) => {
+    await page.goto("/robots.txt");
+    await page.evaluate((page) => {
+      localStorage.setItem(`linkbio:doc:${page.id}`, JSON.stringify(page));
+      localStorage.setItem("linkbio:current", page.id);
+    }, old);
+    await openDesk(page);
+    await expect(inside(page).locator("h1")).toHaveText("Kiln & Clay");
+    expect(await page.evaluate(() => Object.keys(localStorage).filter((key) => key.startsWith("linkbio:doc:")))).toEqual([]);
+    await page.reload();
+    await expect(inside(page).locator("h1")).toHaveText("Kiln & Clay");
+  });
+
   test("a backup of the first version opens next to the other pages, and goes out again as one", async ({ page }) => {
     await openDesk(page);
     await page.getByRole("button", { name: "Your pages" }).click();
@@ -403,9 +426,12 @@ test.describe("the workspace", () => {
 
   test("stickers: dressed in other colours, with a word, behind the texts, and one of your own", async ({ page }) => {
     await openDesk(page);
-    const count = (await stuck(page)).length;
+    const before = await stuck(page);
+    const count = before.length;
     await page.getByRole("tab", { name: "Stickers" }).click();
     await page.locator("#panel-right").getByRole("button", { name: /^Burst/ }).click();
+    const { id } = await fresh(page, before);
+    const drawn = inside(page).locator(`[data-st="${id}"]`);
     const picked = page.getByRole("region", { name: "The picked sticker" });
     await picked.getByRole("textbox", { name: "Word on the sticker" }).fill("Sale");
     // Typed key by key, as people do it.
@@ -415,11 +441,11 @@ test.describe("the workspace", () => {
     const size = picked.getByRole("textbox", { name: "Size" }).or(picked.getByRole("spinbutton", { name: "Size" }));
     await size.fill("");
     await size.pressSequentially("140");
-    await expect.poll(async () => (await stuck(page)).slice(-1)[0].size).toBe(140);
-    await expect(inside(page).locator(".st").last()).toContainText("Sale");
-    expect(await inside(page).locator(".st").last().innerHTML()).toContain("#3355ff");
+    await expect.poll(async () => (await now(page, id)).size).toBe(140);
+    await expect(drawn).toContainText("Sale");
+    expect(await drawn.innerHTML()).toContain("#3355ff");
     await picked.getByText("Behind the texts").click();
-    await expect.poll(async () => (await stuck(page)).slice(-1)[0].behind).toBe(true);
+    await expect.poll(async () => (await now(page, id)).behind).toBe(true);
     await settle(page);
     await shoot(page, "linkbio-stickers");
     const [files] = await Promise.all([page.waitForEvent("filechooser"), page.getByRole("button", { name: "Use a picture of your own" }).click()]);
@@ -595,7 +621,9 @@ test.describe("the workspace", () => {
     await expect(visitor.getByText("Cards, coins and compliments.")).toBeVisible();
     await expect(visitor.getByRole("link", { name: "Book the van" })).toHaveAttribute("href", "https://example.com/book");
     expect(asked).toEqual([]);
-    await shoot(visitor, "linkbio-kinds-file");
+    await visitor.evaluate(() => scrollTo(0, 0));
+    await settle(visitor, 900);
+    await shoot(visitor, "linkbio-kinds-file", true);
     expect(problems).toEqual([]);
   });
 

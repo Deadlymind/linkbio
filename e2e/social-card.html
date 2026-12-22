@@ -24,12 +24,15 @@
   }
   .sc-text {
     position: absolute;
-    bottom: 48px;
-    inset-inline-start: 58px;
+    bottom: 8px;
+    inset-inline-start: 50px;
     display: grid;
+    box-sizing: border-box;
     align-content: end;
-    width: 660px;
-    height: 440px;
+    width: 676px;
+    height: 520px;
+    /* Letters reach out of their line. That has to fit in as well. */
+    padding: 40px 8px;
     font-family: var(--fat);
     font-size: 84px;
     font-synthesis: none;

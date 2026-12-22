@@ -6,7 +6,7 @@ import { type History, toast, useHistory } from "@/kit";
 import { createDoc, uid } from "@/lib/bio/defaults";
 import { getExample } from "@/lib/bio/examples";
 import { refreshStarter } from "@/lib/bio/starter";
-import { getCurrentId, listDocs, loadDoc, saveDoc, saveNow, setCurrentId } from "@/lib/bio/storage";
+import { getCurrentId, listDocs, loadDoc, saveDoc, saveNow, setCurrentId, wakeStorage } from "@/lib/bio/storage";
 import type { PageDoc } from "@/lib/bio/types";
 import { useLocale } from "@/use-locale";
 
@@ -146,6 +146,7 @@ export function useDesk(): Desk {
 
   useEffect(() => {
     let active = true;
+    wakeStorage();
     first()
       .catch(() => ({ doc: own(sample()), untouched: true, lost: false }))
       .then((found) => {

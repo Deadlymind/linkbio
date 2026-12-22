@@ -1510,6 +1510,12 @@ body:has(.desk) {
       "panel panel" auto
       "tabs-left tabs-right" auto / minmax(0, 1fr) minmax(0, 1fr);
   }
+  /* The page is the ground: the bars above and below it lie over whatever sticks out of it. */
+  .bar,
+  .desk .tabs {
+    position: relative;
+    z-index: 2;
+  }
   .bar {
     gap: 2px;
     padding: 0 10px 8px;

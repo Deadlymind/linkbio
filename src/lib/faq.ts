@@ -1,7 +1,7 @@
 export const faqs: { q: string; a: string }[] = [
   {
     q: "Is LinkBio really free?",
-    a: "Yes. There is no account, no paid plan, no watermark and no limit on links or pages. You build the page in your browser and download it. Hosting is up to you, and a static page like this fits comfortably in the free tier of most hosts.",
+    a: "Yes. There is no account, no paid plan and no watermark, and nothing is held back. You build the page in your browser and download it. Hosting is up to you, and a static page like this fits comfortably in the free tier of most hosts.",
   },
   {
     q: "What exactly do I get when I export?",

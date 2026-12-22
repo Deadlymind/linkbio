@@ -1,6 +1,6 @@
 "use client";
 import { Dices, Lock, LockOpen, TriangleAlert } from "lucide-react";
-import type { CSSProperties, ReactNode } from "react";
+import { type CSSProperties, type ReactNode, useEffect, useRef } from "react";
 import { type Hand, Wardrobe } from "@/components/page/cargo";
 import { Outfit } from "@/components/page/outfit";
 import { t } from "@/i18n";
@@ -30,6 +30,18 @@ const SHAPE_CORNERS: Record<ButtonShape, string> = { pill: "9px", rounded: "5px"
 function Remix({ desk, looks }: { desk: Desk; looks: Looks }) {
   const { locks, setLocks } = looks;
   const all = LOCKS.every(({ key }) => locks[key]);
+  const strip = useRef<HTMLUListElement>(null);
+  const worn = looks.looks.findIndex((look) => wears(desk.doc, look));
+  // The look that the page wears is in sight, also when undo or a press in a long row brought it back.
+  useEffect(() => {
+    const list = strip.current;
+    const one = list?.children[worn];
+    if (!list || !one) return;
+    const around = list.getBoundingClientRect();
+    const box = one.getBoundingClientRect();
+    if (box.left < around.left + 20) list.scrollLeft += box.left - around.left - 20;
+    else if (box.right > around.right - 20) list.scrollLeft += box.right - around.right + 20;
+  }, [worn, looks.looks.length]);
   return (
     <section className="remix" aria-label={t("Remix")}>
       <button type="button" className="btn btn-lime remix-go" onClick={looks.remix} aria-disabled={all || undefined} disabled={all}>
@@ -48,9 +60,9 @@ function Remix({ desk, looks }: { desk: Desk; looks: Looks }) {
         ))}
       </fieldset>
       {looks.looks.length ? (
-        <ul className="strip" aria-label={t("Earlier looks")}>
+        <ul ref={strip} className="strip" aria-label={t("Earlier looks")}>
           {looks.looks.map((look, index) => {
-            const on = wears(desk.doc, look);
+            const on = index === worn;
             return (
               <li key={`${look.theme.background.color}${look.theme.colors.accent}${look.theme.fonts.heading}${look.avatarShape}${look.theme.button.style}${look.theme.button.shape}${look.theme.background.type}`}>
                 <button type="button" aria-pressed={on} aria-label={t("Look {number}", { number: looks.looks.length - index })} title={t("Look {number}", { number: looks.looks.length - index })} onClick={on ? undefined : () => looks.put(look)}>

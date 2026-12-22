@@ -171,6 +171,8 @@ export function pageCss(doc: PageDoc, used: ReadonlySet<string>, options: CssOpt
     layer,
     `.page{position:relative;z-index:0;container-type:inline-size;width:100%;max-width:calc(var(--width) + var(--pad)*2);margin:0 auto;padding:calc(var(--pad) + 28px) var(--pad) calc(var(--pad) + 20px)}`,
     `.profile,.blk{position:relative}`,
+    // Every line runs in the direction of its own words, whatever the language of the page is.
+    `h1,h2,p,figcaption,.btn__label,.btn__sub,.fq__a,summary span,.vd__title{unicode-bidi:plaintext}`,
     `.profile{text-align:center;margin-bottom:calc(var(--gap) + 12px)}`,
     has(
       "av",
@@ -220,9 +222,9 @@ export function pageCss(doc: PageDoc, used: ReadonlySet<string>, options: CssOpt
     has(
       "cd",
       `.cd{padding:18px 14px;border-radius:var(--card-corner);background:var(--card);border:1px solid var(--line);text-align:center}.cd__title{margin:0 0 10px;font-family:var(--font-h);font-weight:var(--bold-h);font-size:1.2em;line-height:1.25}` +
-        `.cd__grid{display:flex;justify-content:center;gap:8px;direction:ltr}.cd__grid[hidden],.cd__done[hidden]{display:none}.cd__grid div{min-width:0;flex:0 1 76px;overflow-wrap:anywhere;padding:10px 6px;border-radius:var(--small);background:var(--card)}` +
-        `.cd__grid b{display:block;font-family:var(--font-h);font-weight:var(--bold-h);font-size:1.8em;line-height:1.1;font-variant-numeric:tabular-nums}.cd__grid span{display:block;font-size:.84em;color:var(--text)}` +
-        `.cd__date{margin:10px 0 0;font-size:.9em}.cd__done{margin:0;font-family:var(--font-h);font-weight:var(--bold-h);font-size:1.4em}@media (max-width:380px){.cd__grid div{min-width:52px}}`,
+        `.cd__grid{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;direction:ltr}.cd__grid[hidden],.cd__done[hidden]{display:none}.cd__grid div{min-width:clamp(46px,18cqw,76px);padding:10px 6px;border-radius:var(--small);background:var(--card)}` +
+        `.cd__grid b{display:block;font-family:var(--font-h);font-weight:var(--bold-h);font-size:1.8em;font-size:clamp(1.15em,7.4cqw,1.8em);line-height:1.1;white-space:nowrap;font-variant-numeric:tabular-nums}.cd__grid span{display:block;font-size:.84em;color:var(--text)}` +
+        `.cd__date{margin:10px 0 0;font-size:.9em}.cd__done{margin:0;font-family:var(--font-h);font-weight:var(--bold-h);font-size:1.4em}`,
     ),
     has(
       "fq",
@@ -242,13 +244,13 @@ export function pageCss(doc: PageDoc, used: ReadonlySet<string>, options: CssOpt
     moves("glow", `@keyframes glow{0%{box-shadow:0 0 0 0 ${rgba(colors.accent, 0.6)}}70%,100%{box-shadow:0 0 0 14px ${rgba(colors.accent, 0)}}}.an--glow{animation:glow 2s ease-out infinite}`),
     moves("bounce", `@keyframes bounce{0%,80%,100%{transform:translateY(0)}88%{transform:translateY(-7px)}94%{transform:translateY(2px)}}.an--bounce{animation:bounce 2.6s ease-in-out infinite}`),
     // "backwards": once it is over, the parts are in their ordinary layers again, below and above the stickers.
-    entrance ? `${entrance}.in{animation:in .5s cubic-bezier(.2,.7,.2,1) backwards;animation-delay:calc(var(--i,0)*55ms)}` : "",
-    entrance ? has("st", `@keyframes stick{from{opacity:0;scale:1.6}}.st{animation:stick .26s cubic-bezier(.3,1.5,.6,1) backwards;animation-delay:calc(var(--i,0)*55ms + 420ms)}`) : "",
+    entrance ? `${entrance}.in{animation:in .5s cubic-bezier(.2,.7,.2,1) backwards;animation-delay:calc(min(var(--i,0),8)*55ms)}` : "",
+    entrance ? has("st", `@keyframes stick{from{opacity:0;scale:1.6}}.st{animation:stick .26s cubic-bezier(.3,1.5,.6,1) backwards;animation-delay:calc(min(var(--i,0),8)*55ms + 420ms)}`) : "",
     `@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}`,
     mini ? "" : `@media print{.bg{display:none}body{color:#000}${has("btn", ".btn{box-shadow:none;border:1px solid #000;background:none;color:#000}")}}`,
     options.scope === "preview"
       ? has("empty", `.empty{margin:0;padding:16px;border:2px dashed var(--text);border-radius:14px;text-align:center;font:600 14px/1.4 system-ui,sans-serif}`) +
-        `.is-static .in,.is-static .st{animation:none}[data-id]{cursor:pointer}.blk--sel{outline:2.5px solid var(--text);outline-offset:5px;border-radius:6px}` +
+        `.is-static .in,.is-static .st{animation:none}.is-set .in,.is-set .st{animation-delay:0s}[data-id]{cursor:pointer}.blk--sel{outline:2.5px solid var(--text);outline-offset:5px;border-radius:6px}` +
         `.blk--sched>.in{opacity:.5}.blk--sched::after{content:attr(data-note);position:absolute;z-index:3;top:-9px;inset-inline-end:8px;padding:2px 10px;border-radius:999px;background:var(--text);color:var(--bg);font:600 12px/1.5 system-ui,sans-serif}` +
         `@media (prefers-reduced-motion:no-preference){.is-live,.is-live .btn,.is-live .name,.is-live .av{transition:color .25s,background-color .25s,border-color .25s,border-radius .25s,box-shadow .2s,transform .18s,font-size .2s}}`
       : "",

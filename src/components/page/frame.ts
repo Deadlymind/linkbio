@@ -70,7 +70,11 @@ export function paint(inside: Document, page: Rendered): void {
   if (style.textContent !== page.css) style.textContent = page.css;
   inside.documentElement.lang = page.lang;
   inside.documentElement.dir = page.dir;
+  const parts = () => inside.querySelectorAll("[data-id],[data-st]").length;
+  const before = parts();
   // Parsed in a document of its own: nothing in it is loaded or run there.
   morph(inside.body, new DOMParser().parseFromString(page.body, "text/html").body);
+  // When the page opens its parts arrive one after the other. What somebody adds is there at once.
+  if (parts() > before) inside.body.classList.add("is-set");
   paintTime(inside);
 }
