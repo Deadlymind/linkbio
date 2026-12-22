@@ -135,11 +135,6 @@ export async function fileToAsset(file: File, role: ImageRole): Promise<Asset> {
   return encodeImage(img, role, file.name);
 }
 
-export function assetBytes(asset: Asset): number {
-  const b64 = asset.dataUrl.length - asset.dataUrl.indexOf(",") - 1;
-  return Math.floor((b64 * 3) / 4);
-}
-
 /** Wraps SVG artwork (the starter examples draw their own) as an asset. */
 export function svgAsset(id: string, svg: string, width: number, height: number, name: string): Asset {
   const bytes = new TextEncoder().encode(svg);

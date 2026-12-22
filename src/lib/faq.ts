@@ -5,7 +5,7 @@ export const faqs: { q: string; a: string }[] = [
   },
   {
     q: "What exactly do I get when I export?",
-    a: "A single index.html file with the styles inside it, or a ZIP with that file plus your pictures, the fonts the page uses and a short README about hosting. The page has no build step and no dependencies: upload it and it works.",
+    a: "A single index.html file with the styles, pictures, stickers and fonts inside it. Or a ZIP with the page, its pictures and its fonts as separate files, and a short README about hosting. The page has no build step and no dependencies: upload it and it works.",
   },
   {
     q: "Where do I host the page?",
@@ -21,7 +21,7 @@ export const faqs: { q: string; a: string }[] = [
   },
   {
     q: "Does the exported page track my visitors?",
-    a: "No. The page makes no requests to other websites: no analytics, no cookies, no font service and no embedded scripts. A Content-Security-Policy tag in the file blocks everything the page does not need. If you add a video, the player is only loaded after a visitor presses play.",
+    a: "No. The page makes no requests to other websites: no analytics, no cookies, no font service and no scripts from anywhere else. A Content-Security-Policy tag in the file blocks everything the page does not need. If you add a video, the player is only loaded after a visitor presses play.",
   },
   {
     q: "What are campaign tags?",

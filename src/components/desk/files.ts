@@ -1,5 +1,7 @@
 /** Files that come into the workspace, and the backup that goes out of it. */
+import { locale } from "@/i18n";
 import { fileName, save } from "@/kit";
+import { textFrom } from "@/lib/bio/links";
 import { DocError, normalizeDoc } from "@/lib/bio/normalize";
 import { pruned } from "@/lib/bio/storage";
 import type { PageDoc } from "@/lib/bio/types";
@@ -25,5 +27,5 @@ export function saveBackup(doc: PageDoc): void {
 
 export async function readList(file: File): Promise<string> {
   if (file.size > LARGEST_LIST) throw new Error("This file is too large to be a list of links.");
-  return file.text();
+  return textFrom(new Uint8Array(await file.arrayBuffer()), locale());
 }

@@ -685,6 +685,8 @@ test.describe("the workspace", () => {
         await page.getByRole("button", { name: "Export", exact: true }).click();
         const { visitor, asked } = await published(page, await textOf(await downloaded(page, () => page.getByRole("button", { name: "Download index.html" }).click())));
         const list = asked.map((one) => `asks for ${one}`);
+        // While the blocks come in they are pale. What counts is how they stay.
+        await visitor.evaluate(async () => void (await Promise.all(document.getAnimations().filter((one) => one.effect?.getTiming().iterations === 1).map((one) => one.finished))));
         for (const width of [320, 1280]) {
           await visitor.setViewportSize({ width, height: 844 });
           list.push(...(await unread(visitor)), ...(await overflow(visitor)));

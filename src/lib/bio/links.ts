@@ -5,6 +5,20 @@ import { detectPlatform, getPlatform } from "./icons";
 import type { LinkBlock, PageDoc, SocialBlock } from "./types";
 import { checkUrl, contactHref, parseVideo, prettyUrl, safeUrl } from "./url";
 
+/** The letters in which spreadsheets on Windows save a plain CSV, by language. */
+const OLD_LETTERS: Record<string, string> = { pl: "windows-1250", ru: "windows-1251", uk: "windows-1251", tr: "windows-1254", ar: "windows-1256", ur: "windows-1256", vi: "windows-1258", ja: "shift_jis", ko: "euc-kr", zh: "gb18030" };
+
+/** The text of a file: UTF-8 or UTF-16, and what is neither in the older letters that are usual in this language. */
+export function textFrom(bytes: Uint8Array, language = "en"): string {
+  if (bytes[0] === 0xff && bytes[1] === 0xfe) return new TextDecoder("utf-16le").decode(bytes);
+  if (bytes[0] === 0xfe && bytes[1] === 0xff) return new TextDecoder("utf-16be").decode(bytes);
+  try {
+    return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+  } catch {
+    return new TextDecoder(OLD_LETTERS[language] ?? "windows-1252").decode(bytes);
+  }
+}
+
 /** Words that statistics hang on an address. The page behind it is the same without them. */
 const EXTRAS = /^(?:utm_\w+|fbclid|gclid|dclid|msclkid|mc_cid|mc_eid|igsh|igshid|si)$/i;
 

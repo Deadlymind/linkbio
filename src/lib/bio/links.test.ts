@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createDoc } from "./defaults";
-import { iconFor, isHeading, linkBlocks, linkKey, pageLinks, readLinks, suggestUrl, titleFor } from "./links";
+import { iconFor, isHeading, linkBlocks, linkKey, pageLinks, readLinks, suggestUrl, textFrom, titleFor } from "./links";
 import { safeUrl } from "./url";
 
 const read = (text: string) => readLinks(text).entries.map((one) => (isHeading(one) ? `# ${one.heading}` : `${one.title} = ${one.url}`));
@@ -64,6 +64,15 @@ describe("readLinks", () => {
     const doc = createDoc();
     const list = readLinks("Again https://www.example.com/project/?utm_source=x\nA https://example.com/a\nB http://example.com/a#", doc).entries;
     expect(list.map((one) => !isHeading(one) && one.double)).toEqual(["page", "", "list"]);
+  });
+
+  it("reads files in the letters that spreadsheets write", () => {
+    const line = "Käse;https://example.com/k";
+    const plain = Uint8Array.from(line, (letter) => letter.charCodeAt(0));
+    const wide = Uint8Array.from([0xff, 0xfe, ...[...line].flatMap((letter) => [letter.charCodeAt(0), 0])]);
+    for (const bytes of [new TextEncoder().encode(line), new TextEncoder().encode(`\ufeff${line}`), plain, wide]) expect(read(textFrom(bytes))).toEqual(["Käse = https://example.com/k"]);
+    expect(textFrom(Uint8Array.of(0xaf, 0xf3, 0xb3, 0x77), "pl")).toBe("Żółw");
+    expect(textFrom(Uint8Array.of(0xd1, 0xfb, 0xf0), "uk")).toBe("Сыр");
   });
 
   it("survives anything", () => {

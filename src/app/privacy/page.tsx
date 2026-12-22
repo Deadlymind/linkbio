@@ -26,6 +26,7 @@ const sections: { title: string; body: string[] }[] = [
       "Text, links, colours and settings are kept in the page document in your browser. Pictures are read from your device with the standard File API, resized on a canvas in the tab (which also drops embedded metadata such as camera details and location) and stored inside that same document.",
       "The document is saved automatically in your browser's IndexedDB storage on this device, so your work is still there when you come back. If IndexedDB is unavailable, local storage is used instead. The identifier of the page you last opened is kept in local storage.",
       "Exports (the HTML file, the ZIP, the QR code, the share card and the backup file) are made on your device and saved through your browser's normal download.",
+      "“Send to…” opens another Loadout app in a new tab and hands the QR code or the share card over inside your browser. It is not uploaded.",
     ],
   },
   {

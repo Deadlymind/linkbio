@@ -176,9 +176,10 @@ export function pageCss(doc: PageDoc, used: ReadonlySet<string>, options: CssOpt
     faces,
     `${root}{${vars};color-scheme:${dark ? "dark" : "light"}}`,
     `*,*::before,*::after{box-sizing:border-box}`,
-    mini ? "" : `html{-webkit-text-size-adjust:100%;text-size-adjust:100%;background:var(--bg)}`,
-    // Stickers may stick out at the sides without making the page wider.
-    `${page}{margin:0;${mini ? "position:relative;z-index:0;min-height:100%" : "min-height:100vh;min-height:100dvh"};${mini ? "overflow:hidden" : "overflow-x:hidden"};color:var(--text);font-family:var(--font-b);font-size:${fontSize}px${literal};line-height:1.5;-webkit-font-smoothing:antialiased;overflow-wrap:break-word}`,
+    mini ? "" : `html{-webkit-text-size-adjust:100%;text-size-adjust:100%;background:var(--bg)}` +
+        // Stickers may stick out at the sides without making the page wider. Said by the body alone it would count for the window only, and phones could still push the page sideways.
+        `html,body{overflow-x:hidden;overflow-x:clip}`,
+    `${page}{margin:0;${mini ? "position:relative;z-index:0;min-height:100%" : "min-height:100vh;min-height:100dvh"};${mini ? "overflow:hidden;" : ""}color:var(--text);font-family:var(--font-b);font-size:${fontSize}px${literal};line-height:1.5;-webkit-font-smoothing:antialiased;overflow-wrap:break-word}`,
     `.bg{position:${mini ? "absolute" : "fixed"};inset:0;z-index:-1;overflow:hidden}`,
     layer,
     `.page{position:relative;z-index:0;container-type:inline-size;width:100%;max-width:calc(var(--width) + var(--pad)*2);margin:0 auto;padding:calc(var(--pad) + 28px) var(--pad) calc(var(--pad) + 20px)}`,
