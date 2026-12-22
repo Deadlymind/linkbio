@@ -1,5 +1,5 @@
 "use client";
-import { Dices, Undo2 } from "lucide-react";
+import { Dices, RotateCcw, Undo2 } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { t } from "@/i18n";
 import { type Hand, Piece, StickerSheet, Wardrobe } from "@/components/page/cargo";
@@ -11,7 +11,7 @@ import { PIECES } from "./pieces";
 const SHEET = ["lemon", "cherries", "strawberry", "egg", "mug", "lolly", "mushroom", "daisy", "tulip", "cactus", "rainbow", "sun", "moon", "star", "bolt", "heart", "lips", "eyes", "smiley", "cat", "ghost", "cassette", "camera", "record", "plane", "arrow", "burst", "bubble", "blob", "clover"];
 const ARTS = SHEET.flatMap((id) => STICKERS.find((one) => one.id === id) ?? []);
 
-type Props = Hand & { wearing: string; onRemix: () => void; onUndo: () => void; canUndo: boolean; go: ReactNode; bar: ReactNode };
+type Props = Hand & { wearing: string; onRemix: () => void; onBack: () => void; canUndo: boolean; again: boolean; go: ReactNode; bar: ReactNode };
 
 const tabs = [
   { id: "stickers", name: "Stickers" },
@@ -20,7 +20,7 @@ const tabs = [
 ] as const;
 
 /** Everything that lies around the phone. On a small screen it is a tray at the bottom with three tabs. */
-export function Table({ handle, held, wearing, onRemix, onUndo, canUndo, go, bar }: Props) {
+export function Table({ handle, held, wearing, onRemix, onBack, canUndo, again, go, bar }: Props) {
   useLocale();
   const [open, setOpen] = useState<(typeof tabs)[number]["id"]>("stickers");
   return (
@@ -37,8 +37,8 @@ export function Table({ handle, held, wearing, onRemix, onUndo, canUndo, go, bar
           <button type="button" className="icon-button" onClick={onRemix} aria-label={t("Remix")} title={t("Remix")}>
             <Dices size={22} aria-hidden="true" />
           </button>
-          <button type="button" className="icon-button" onClick={onUndo} disabled={!canUndo} aria-label={t("Undo")} title={canUndo ? t("Undo") : t("Nothing to undo yet")}>
-            <Undo2 size={22} aria-hidden="true" />
+          <button type="button" className="icon-button" onClick={onBack} disabled={!canUndo && !again} aria-label={again ? t("Start again") : t("Undo")} title={again ? t("Start again") : canUndo ? t("Undo") : t("Nothing to undo yet")}>
+            {again ? <RotateCcw size={22} aria-hidden="true" /> : <Undo2 size={22} aria-hidden="true" />}
           </button>
         </div>
       )}

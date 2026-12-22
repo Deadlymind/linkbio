@@ -4,7 +4,6 @@ import { useMemo } from "react";
 import { plural, t } from "@/i18n";
 import { asTag, tagged } from "@/lib/bio/campaign";
 import { addAsset, replaceUrl } from "@/lib/bio/edit";
-import { getFont } from "@/lib/bio/fonts";
 import { pageLinks, shortUrl } from "@/lib/bio/links";
 import { pageDescription, pageTitle } from "@/lib/bio/render";
 import type { Asset, Campaign, PageSettings } from "@/lib/bio/types";
@@ -39,8 +38,6 @@ export const LANGUAGES: readonly (readonly [code: string, name: string])[] = [
   ["ur", "اردو (Urdu)"],
   ["vi", "Tiếng Việt (Vietnamese)"],
 ];
-/** Alphabets that the bundled typefaces do not have. */
-const OTHER_LETTERS = new Set(["ar", "bn", "zh", "el", "he", "hi", "ja", "ko", "fa", "ru", "uk", "ur"]);
 
 /** Every address on the page, and what the check says about it. */
 function LinkCheck({ desk, onShow }: { desk: Desk; onShow: (id: string) => void }) {
@@ -129,7 +126,7 @@ function Tags({ desk }: { desk: Desk }) {
 
 export function PagePanel({ desk, onShow }: { desk: Desk; onShow: (id: string) => void }) {
   const { doc, set } = desk;
-  const { settings, assets, theme } = doc;
+  const { settings, assets } = doc;
   const change = (more: Partial<PageSettings>, label?: string) => set((now) => ({ ...now, settings: { ...now.settings, ...more } }), label && `settings ${label}`);
   const put = (asset: Asset, more: Partial<PageSettings>) => set((now) => ({ ...addAsset(now, asset), settings: { ...now.settings, ...more } }));
   const icon = settings.faviconId ? assets[settings.faviconId] : null;
@@ -137,7 +134,6 @@ export function PagePanel({ desk, onShow }: { desk: Desk; onShow: (id: string) =
   const address = safeUrl(settings.url, { webOnly: true });
   const description = pageDescription(doc);
   const known = LANGUAGES.some(([code]) => code === settings.lang);
-  const bundled = [theme.fonts.heading, theme.fonts.body].some((id) => getFont(id).file);
 
   return (
     <div className="panel-in">
@@ -198,7 +194,6 @@ export function PagePanel({ desk, onShow }: { desk: Desk; onShow: (id: string) =
               { value: "rtl", name: "Right to left" },
             ]}
           />
-          {bundled && OTHER_LETTERS.has(settings.lang.split("-")[0]) ? <p className="note">The bundled fonts cover Latin letters. Other scripts use a font from the visitor&apos;s device.</p> : null}
           <TextField label="Small print at the bottom (optional)" value={settings.footer} max={160} placeholder={t("© Your name")} hint="LinkBio adds no badge or credit of its own." onChange={(footer) => change({ footer }, "footer")} />
         </div>
       </section>

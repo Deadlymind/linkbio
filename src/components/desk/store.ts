@@ -21,10 +21,10 @@ export type Keeping =
 export interface Desk extends Omit<History<PageDoc>, "value" | "reset"> {
   doc: PageDoc;
   keeping: Keeping;
-  /** Opens another page. What was changed on this one is stored first. */
-  open: (next: PageDoc, untouched: boolean) => Promise<void>;
-  /** Stores what is not stored yet. */
-  flush: () => Promise<void>;
+  /** Opens another page. What was changed on this one is stored first. If that fails it stays open, unless it is to go `anyway`. Says whether the other one is open. */
+  open: (next: PageDoc, untouched: boolean, anyway?: boolean) => Promise<boolean>;
+  /** Stores what is not stored yet, and says whether it worked. */
+  flush: () => Promise<boolean>;
 }
 
 /** The version this window knows, and whether another window has stored a newer one since. */
@@ -73,7 +73,7 @@ export function useDesk(): Desk {
   const dirty = opened && doc !== stored && (!untouched || canUndo || canRedo);
 
   const session = useRef<Session>({ seen: null, elsewhere: false });
-  const queue = useRef<Promise<void>>(Promise.resolve());
+  const queue = useRef<Promise<unknown>>(Promise.resolve());
   const line = useRef<BroadcastChannel | null>(null);
   const since = useRef(0);
   const latest = useRef({ doc, dirty });
@@ -96,9 +96,9 @@ export function useDesk(): Desk {
   );
 
   const write = useCallback(
-    (next: PageDoc): Promise<void> => {
+    (next: PageDoc): Promise<boolean> => {
       const mine = session.current;
-      const work = async () => {
+      const work = async (): Promise<boolean> => {
         since.current = 0;
         const at = Math.max(Date.now(), (mine.seen ?? 0) + 1);
         try {
@@ -111,7 +111,7 @@ export function useDesk(): Desk {
           mine.seen = at;
           mine.elsewhere = false;
           line.current?.postMessage({ id: page.id, at });
-          if (session.current !== mine) return;
+          if (session.current !== mine) return true;
           setCurrentId(page.id);
           setUntouched(false);
           setRefused(false);
@@ -121,25 +121,37 @@ export function useDesk(): Desk {
             amend((now) => ({ ...now, id: page.id, name: page.name }));
             toast(t("Another window changed this page at the same time."), { description: t("Nothing is lost. What you see here goes on as “{name}”.", { name: page.name }), duration: 15_000 });
           }
+          return true;
         } catch {
           if (session.current === mine) setRefused(true);
+          return false;
         }
       };
-      queue.current = queue.current.then(work);
-      return queue.current;
+      const stored = queue.current.then(work);
+      queue.current = stored;
+      return stored;
     },
     [amend],
   );
 
   const flush = useCallback(async () => {
-    if (latest.current.dirty) await write(latest.current.doc);
-    else await queue.current;
+    if (latest.current.dirty) return write(latest.current.doc);
+    await queue.current;
+    return true;
   }, [write]);
 
   const open = useCallback(
-    async (next: PageDoc, fresh: boolean) => {
-      await flush();
+    async (next: PageDoc, fresh: boolean, anyway = false) => {
+      if (!(await flush()) && !anyway) {
+        toast.error(t("“{name}” could not be saved in this browser, so it stays open.", { name: latest.current.doc.name }), {
+          description: t("Download a backup of it first. Opening another page now would lose its latest changes."),
+          action: { label: t("Open anyway"), onClick: () => put(next, fresh) },
+          duration: 20_000,
+        });
+        return false;
+      }
       put(next, fresh);
+      return true;
     },
     [flush, put],
   );

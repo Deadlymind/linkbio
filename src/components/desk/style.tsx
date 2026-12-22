@@ -1,17 +1,17 @@
 "use client";
 import { Dices, Lock, LockOpen, TriangleAlert } from "lucide-react";
-import { type CSSProperties, type ReactNode, useEffect, useRef } from "react";
+import { type CSSProperties, type ReactNode, useDeferredValue, useEffect, useMemo, useRef } from "react";
 import { type Hand, Wardrobe } from "@/components/page/cargo";
 import { Outfit } from "@/components/page/outfit";
 import { t } from "@/i18n";
-import { buttonContrast, type ContrastReport, repaired, textContrast } from "@/lib/bio/checks";
+import { buttonContrast, type ContrastReport, repaired, strangeLetters, textContrast } from "@/lib/bio/checks";
 import { readableOn } from "@/lib/bio/color";
 import { addAsset } from "@/lib/bio/edit";
 import { buttonSurfaces, readableAlternative } from "@/lib/bio/look";
 import { PATTERN_NAMES, PATTERNS, patternCss } from "@/lib/bio/patterns";
 import type { Locks } from "@/lib/bio/remix";
 import { getPreset, sameLook } from "@/lib/bio/themes";
-import { type Background, BUTTON_SHAPES, BUTTON_STYLES, type ButtonShape, type ButtonStyle, type Theme } from "@/lib/bio/types";
+import { type Background, BUTTON_SHAPES, BUTTON_STYLES, type ButtonShape, type ButtonStyle, type PageDoc, type Theme } from "@/lib/bio/types";
 import { Choice, ColourField, FontField, PictureField, SliderField, Switch } from "./fields";
 import { type Looks, wears } from "./looks";
 import type { Desk } from "./store";
@@ -96,6 +96,17 @@ function Contrast({ name, report, onFix }: { name: string; report: ContrastRepor
       )}
     </div>
   );
+}
+
+/** A font that does not know the letters of the page is no mistake, but nobody should find out on somebody else's phone. */
+function Letters({ doc }: { doc: PageDoc }) {
+  const late = useDeferredValue(doc);
+  const strange = useMemo(() => strangeLetters(late), [late]);
+  return strange.map((message) => (
+    <p key={message} className="note" data-user-content="">
+      {message}
+    </p>
+  ));
 }
 
 const More = ({ title, children }: { title: string; children: ReactNode }) => (
@@ -226,6 +237,7 @@ export function StylePanel({ desk, looks, hand }: { desk: Desk; looks: Looks; ha
         <More title="Fonts">
           <FontField label="Headings and name" value={fonts.heading} onChange={(heading) => type({ heading })} />
           <FontField label="Body and buttons" value={fonts.body} onChange={(body) => type({ body })} />
+          <Letters doc={doc} />
           <SliderField label="Size of the name" value={fonts.scale} min={1.2} max={5} step={0.1} unit="×" onChange={(scale) => type({ scale }, "scale")} />
           <Choice
             label="Text size"
@@ -237,7 +249,7 @@ export function StylePanel({ desk, looks, hand }: { desk: Desk; looks: Looks; ha
               { value: "lg", name: "Large" },
             ]}
           />
-          <p className="note">Bundled fonts are embedded in your export (Latin letters, open font licences), so the page never calls a font service. System fonts add nothing to the file and cover every script.</p>
+          <p className="note">Bundled fonts travel inside your export, under open licences, so the page never calls a font service. System fonts add nothing to the file and cover every script.</p>
         </More>
 
         <More title="Spacing">

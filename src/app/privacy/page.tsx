@@ -3,6 +3,7 @@ import { Art } from "@/components/page/art";
 import { SavedWork } from "@/components/site/saved-work";
 import { SiteFooter } from "@/components/site/site-footer";
 import { SiteHeader, SkipLink } from "@/components/site/site-header";
+import { Updated } from "@/components/site/updated";
 import "@/styles/parts.css";
 import "@/styles/text.css";
 
@@ -82,7 +83,7 @@ export default function PrivacyPage() {
               ))}
             </section>
           ))}
-          <p className="quiet">Last updated: December 22, 2026</p>
+          <Updated on="2026-12-22" />
         </div>
       </main>
       <SiteFooter />

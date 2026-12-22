@@ -47,14 +47,15 @@ export interface RenderOptions {
   now?: number;
 }
 
-/** The words of a page by the font they are set in, read from its finished markup. */
+/** What somebody reads on a page, by the font it is set in. Taken from the finished markup, so nothing is forgotten and nothing hidden is counted. */
 export function wordsOf(body: string): { heading: string; text: string } {
   let heading = "";
   const text = body.replace(/<(h1|h2|p) class="(?:name|hd|cd__title|cd__done)[^>]*>[\s\S]*?<\/\1>|<text[^>]*>[\s\S]*?<\/text>/g, (found) => {
     heading += found;
     return "";
   });
-  return { heading, text };
+  const read = (markup: string) => markup.replace(/<[^>]*>/g, " ");
+  return { heading: read(heading), text: read(text) };
 }
 
 export interface Rendered {

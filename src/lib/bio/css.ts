@@ -204,7 +204,7 @@ export function pageCss(doc: PageDoc, used: ReadonlySet<string>, options: CssOpt
         `.btn__lead,.btn__trail{flex:none;width:40px;height:40px;display:grid;place-items:center}.btn__lead img{width:40px;height:40px;object-fit:cover;border-radius:var(--small)}` +
         `.btn__label{flex:1;min-width:0;text-align:center;padding:4px 6px}.btn__sub{display:block;font-weight:400;font-size:.86em;margin-top:1px}` +
         (lift ? hover(`.btn:hover{${lift}}`) : "") +
-        `.btn:active{transform:scale(.985);filter:brightness(.96)}@media (max-width:380px){.btn{min-height:52px}}`,
+        `.btn:active{transform:scale(.985);filter:brightness(.96)}@media (max-width:380px){.btn{min-height:52px;gap:3px;padding:8px 10px}.btn :is(.btn__lead,.btn__trail,.btn__lead img){width:32px;height:32px}}`,
     ),
     has("btn--hl", `.btn--hl{background:var(--accent);color:var(--on-accent);border-color:${button.style === "shadow" ? "var(--edge)" : button.style === "sticker" ? "#fff" : "var(--accent)"}}`),
     has("btn--off", `.btn--off{opacity:.6;border-style:dashed;cursor:not-allowed}`),

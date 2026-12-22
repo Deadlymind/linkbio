@@ -1,10 +1,13 @@
+import { readdirSync } from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import v1 from "./fixtures/page-v1.json";
 import { DEFAULT_CAMPAIGN } from "./campaign";
 import { reviewDoc } from "./checks";
 import { createBlock, createDoc } from "./defaults";
 import { EXAMPLES, getExample } from "./examples";
-import { fontPath, getFont, lettersFor } from "./fonts";
+import { fontPath, FONTS, getFont, lettersFor } from "./fonts";
 import { requests } from "./measure";
 import { MAX_STICKERS, normalizeDoc, usedAssetIds } from "./normalize";
 import { across, type RenderOptions, renderPage } from "./render";
@@ -250,7 +253,11 @@ describe("fonts and their alphabets", () => {
     expect(css.match(/@font-face\{font-family:"LB Shrikhand"[^}]*\}/g)?.map((rule) => /unicode-range:U\+100-130/.test(rule))).toEqual([false, true]);
   });
 
-  it("does not count what is hidden", () => {
+  it("does not count what is hidden, or only told to a screen reader", () => {
+    const portrait = { ...getExample("illustrator")!.build() };
+    const files = asked({ ...portrait, profile: { ...portrait.profile, name: "Łucja Żółw" } });
+    expect(files).toContain("/letters/shrikhand-ext.woff2");
+    expect(files).not.toContain("/letters/rethink-sans-ext.woff2");
     const block = { ...createBlock("header"), text: "Żółw", visible: false } as Block;
     expect(asked({ ...page("Hello", "Hello"), blocks: [block] })).toHaveLength(2);
     expect(asked({ ...page("Hello", "Hello"), blocks: [{ ...block, visible: true }] })).toContain("/letters/shrikhand-ext.woff2");
@@ -266,6 +273,17 @@ describe("fonts and their alphabets", () => {
     expect(said(page("Привіт", "Привіт"))).toEqual(["Shrikhand does not have the letters П р и в і т. They appear in a typeface of the visitor's device."]);
     expect(said(page("Привіт", "你好", "system", "system"))).toEqual([]);
     expect(lettersFor(getFont("outfit"), "Mọi")).toEqual({ parts: [], missing: ["ọ"] });
+    // The Romanian Ț belongs to an alphabet that Shrikhand has, but nobody has drawn it.
+    expect(lettersFor(getFont("shrikhand"), "Țară")).toEqual({ parts: ["ext"], missing: ["Ț"] });
+    expect(lettersFor(getFont("shrikhand"), "Ț")).toEqual({ parts: [], missing: ["Ț"] });
+    expect(lettersFor(getFont("nunito"), "Țară")).toEqual({ parts: ["ext"], missing: [] });
+  });
+
+  it("finds a file for every alphabet, and has none left over", () => {
+    const told = FONTS.flatMap((font) => (font.letters ?? []).map((part) => fontPath(font, part)));
+    const files = (folder: string) => readdirSync(path.join(path.dirname(fileURLToPath(import.meta.url)), "../../../public", folder)).filter((name) => name.endsWith(".woff2"));
+    expect(files("letters").map((name) => `/letters/${name}`).sort()).toEqual(told.sort());
+    expect(files("fonts").sort()).toEqual(FONTS.flatMap((font) => font.file ?? []).sort());
   });
 });
 

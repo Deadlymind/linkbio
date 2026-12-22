@@ -107,13 +107,11 @@ export function PagesWindow({ desk, onClose }: { desk: Desk; onClose: () => void
   };
   const go = (id: string) =>
     once(async () => {
-      if (id !== doc.id) await open(await read(id), false);
-      onClose();
+      if (id === doc.id || (await open(await read(id), false))) onClose();
     });
   const begin = (next: PageDoc) =>
     once(async () => {
-      await open(next, true);
-      onClose();
+      if (await open(next, true)) onClose();
     });
   const copy = (id: string) =>
     once(() =>
@@ -133,8 +131,7 @@ export function PagesWindow({ desk, onClose }: { desk: Desk; onClose: () => void
         // The open page goes too. The newest of the others takes its place, or an example.
         const other = pages?.find((page) => page.id !== id);
         const next = other ? await loadDoc(other.id) : null;
-        await flush();
-        await open(next ?? own(EXAMPLES[0].build()), !next);
+        await open(next ?? own(EXAMPLES[0].build()), !next, true);
       }
       await deleteDoc(id);
       await refresh();
@@ -153,7 +150,7 @@ export function PagesWindow({ desk, onClose }: { desk: Desk; onClose: () => void
     try {
       const found = await readBackup(picked);
       await saveDoc(found);
-      await open(found, false);
+      if (!(await open(found, false))) return;
       toast.success(t('Imported "{name}".', { name: found.name }));
       onClose();
     } catch (error) {

@@ -31,7 +31,7 @@ function Others(): ReactNode {
 }
 
 /** The same page twelve times, each time dressed differently. Leaf with the arrow keys, a swipe or the buttons. */
-export function Fan({ doc, addresses, onWear }: { doc: PageDoc; addresses: Addresses; onWear: (id: string) => void }) {
+export function Fan({ doc, addresses, wearing, onWear }: { doc: PageDoc; addresses: Addresses; wearing: string; onWear: (id: string) => void }) {
   useLocale();
   const [front, setFront] = useState(9);
   const group = useId();
@@ -39,7 +39,7 @@ export function Fan({ doc, addresses, onWear }: { doc: PageDoc; addresses: Addre
   const late = useDeferredValue(doc);
   const pages = useMemo(() => THEMES.map((preset) => ({ ...preset, page: renderMini({ ...late, theme: wear(late.theme, preset.theme) }, addresses.of) })), [late, addresses]);
   const now = THEMES[front];
-  const on = doc.theme.preset === now.id;
+  const on = wearing === now.id;
   const leaf = (by: number) => setFront((at) => (at + by + count) % count);
 
   const drag = (event: Pointed) => {

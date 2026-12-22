@@ -196,6 +196,8 @@ export function Workspace() {
   const take = async (files: File[], how: How) => {
     const [file] = files;
     const pictures = files.filter((one) => one.type.startsWith("image/"));
+    const others = files.length - (pictures.length || 1);
+    if (others) toast.warning(plural(others, "{count} file was left out.", "{count} files were left out."), { description: t("Several pictures can come at once. A list of links and a backup are opened one at a time.") });
     if (front?.window === "links" && LISTS.test(file.name)) {
       try {
         const more = await readList(file);
@@ -224,7 +226,7 @@ export function Workspace() {
       }
       const page = await readBackup(file);
       await saveDoc(page);
-      await desk.open(page, false);
+      if (!(await desk.open(page, false))) return;
       close();
       toast.success(t('Imported "{name}".', { name: page.name }));
     } catch (error) {

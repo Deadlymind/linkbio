@@ -1,6 +1,7 @@
 // Hands and eyes for the tests of this app: the page on the phone, the workspace around it, and the files that come out.
 import { readFileSync } from "node:fs";
 import { type Download, expect, type Locator, type Page } from "@playwright/test";
+import jsQR from "jsqr";
 import { settle } from "./site";
 
 export const HOME = "The page on the phone";
@@ -95,6 +96,21 @@ export const textOf = async (download: Download): Promise<string> => (await byte
 export const pngSize = (bytes: Buffer) => ({ mark: bytes.toString("hex", 0, 8), width: bytes.readUInt32BE(16), height: bytes.readUInt32BE(20) });
 
 /** Opens an exported page the way a visitor would, and writes down what it asks the network for. */
+/** What a scanner reads from a picture of a QR code. The app draws with one library, this is another one. */
+export async function scanned(page: Page, code: Buffer): Promise<string | undefined> {
+  const { side, pixels } = await page.evaluate(async (address) => {
+    const picture = new Image();
+    picture.src = address;
+    await picture.decode();
+    // As small as a camera would see it.
+    const side = 420;
+    const context = Object.assign(document.createElement("canvas"), { width: side, height: side }).getContext("2d") as CanvasRenderingContext2D;
+    context.drawImage(picture, 0, 0, side, side);
+    return { side, pixels: [...context.getImageData(0, 0, side, side).data] };
+  }, `data:image/png;base64,${code.toString("base64")}`);
+  return jsQR(Uint8ClampedArray.from(pixels), side, side)?.data;
+}
+
 export async function published(page: Page, html: string): Promise<{ visitor: Page; asked: string[] }> {
   const address = "https://page.example/";
   const visitor = await page.context().newPage();

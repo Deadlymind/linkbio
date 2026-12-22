@@ -48,6 +48,17 @@ export interface Issue {
 
 const holdsText = (block: Block) => block.type === "header" || block.type === "text";
 
+/** Letters on the page that its bundled fonts do not have, one sentence for each font. */
+export function strangeLetters(doc: PageDoc): string[] {
+  const { heading, body } = doc.theme.fonts;
+  const words = wordsOf(renderPage(doc, { mode: "export", noScript: true, assetUrl: () => "", fontUrl: () => "", vcardHref: () => "" }).body);
+  return [...new Set([heading, body])].flatMap((id) => {
+    const font = getFont(id);
+    const { missing } = lettersFor(font, (id === heading ? words.heading : "") + (id === body ? words.text : ""));
+    return font.file && missing.length ? t("{font} does not have the letters {letters}. They appear in a typeface of the visitor's device.", { font: font.label, letters: missing.slice(0, 6).join(" ") + (missing.length > 6 ? " …" : "") }) : [];
+  });
+}
+
 export function reviewDoc(doc: PageDoc): Issue[] {
   const issues: Issue[] = [];
   const add = (level: Issue["level"], where: Issue["where"], message: string, blockId?: string) => issues.push({ level, where, message, blockId });
@@ -72,13 +83,7 @@ export function reviewDoc(doc: PageDoc): Issue[] {
     if (contrast(doc.theme.colors.text, paints(art, one.colour, one.second)["1"]) < READABLE) add("warning", "style", t("A sticker behind a text makes it hard to read. Give the sticker another colour or move it away."), one.on);
   }
 
-  const { heading, body } = doc.theme.fonts;
-  const words = wordsOf(renderPage(doc, { mode: "export", noScript: true, assetUrl: () => "", fontUrl: () => "", vcardHref: () => "" }).body);
-  for (const id of new Set([heading, body])) {
-    const font = getFont(id);
-    const { missing } = lettersFor(font, (id === heading ? words.heading : "") + (id === body ? words.text : ""));
-    if (font.file && missing.length) add("info", "style", t("{font} does not have the letters {letters}. They appear in a typeface of the visitor's device.", { font: font.label, letters: missing.slice(0, 6).join(" ") + (missing.length > 6 ? " …" : "") }));
-  }
+  for (const message of strangeLetters(doc)) add("info", "style", message);
 
   const now = Date.now();
   for (const b of doc.blocks) {

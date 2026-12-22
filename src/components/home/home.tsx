@@ -1,5 +1,5 @@
 "use client";
-import { Undo2 } from "lucide-react";
+import { RotateCcw, Undo2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { type MouseEvent, useEffect, useRef, useState } from "react";
@@ -78,6 +78,10 @@ export function Home() {
   // The texts of the sample follow the language of the page until somebody changes them.
   useEffect(() => amend(refreshStarter), [lang, amend]);
 
+  /** Nothing to undo, but a page from an earlier visit: then it can begin anew. That can be undone. */
+  const again = kept && !canUndo;
+  const back = again ? () => set(() => refreshStarter(sample())) : undo;
+
   const wearing = getPreset(doc.theme.preset);
   const preset = wearing && sameLook(doc.theme, wearing.theme) ? wearing.id : "";
 
@@ -144,9 +148,9 @@ export function Home() {
           <p className="lead">Stick things on it, change its clothes, then take the page home as one HTML file. Nothing is uploaded and nobody is tracked.</p>
           <div className="hero-do">
             {go()}
-            <button type="button" className="btn" onClick={undo} disabled={!canUndo} title={canUndo ? undefined : t("Nothing to undo yet")}>
-              <Undo2 size={20} aria-hidden="true" />
-              Undo
+            <button type="button" className="btn" onClick={back} disabled={!canUndo && !again} title={canUndo || again ? undefined : t("Nothing to undo yet")}>
+              {again ? <RotateCcw size={20} aria-hidden="true" /> : <Undo2 size={20} aria-hidden="true" />}
+              {again ? t("Start again") : t("Undo")}
             </button>
           </div>
         </div>
@@ -156,7 +160,7 @@ export function Home() {
           </Phone>
           {bar("bar-phone")}
         </div>
-        <Table handle={handle} held={held} wearing={preset} onRemix={remix} onUndo={undo} canUndo={canUndo} go={go()} bar={bar("bar-tray")} />
+        <Table handle={handle} held={held} wearing={preset} onRemix={remix} onBack={back} canUndo={canUndo} again={again} go={go()} bar={bar("bar-tray")} />
         <p className="unseen" role="status">
           {said}
         </p>
@@ -164,6 +168,7 @@ export function Home() {
       <Fan
         doc={doc}
         addresses={addresses}
+        wearing={preset}
         onWear={(id) => {
           putOn(id);
           toast.success(t("The page wears “{outfit}” now", { outfit: t(getPreset(id)?.name ?? "") }), { action: { label: t("Undo"), onClick: undo } });
@@ -171,8 +176,8 @@ export function Home() {
       />
       <Paste
         doc={doc}
-        onAdd={(entries) => {
-          set((now) => addLinks(now, entries, { row: true, icons: true }));
+        onAdd={(entries, options) => {
+          set((now) => addLinks(now, entries, options));
           toast.success(t("The links are on the page"), { action: { label: t("Undo"), onClick: undo } });
         }}
       />

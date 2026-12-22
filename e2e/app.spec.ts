@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Locator, type Page, test } from "@playwright/test";
 import { unzipSync } from "fflate";
-import { buttons, bytesOf, carry, downloaded, fresh, HOME, inside, kept, middle, now, openDesk, pngSize, published, redo, row, spot, storeOld, stuck, textOf, undo } from "./bio";
+import { buttons, bytesOf, carry, downloaded, fresh, HOME, inside, kept, middle, now, openDesk, pngSize, published, redo, row, scanned, spot, storeOld, stuck, textOf, undo } from "./bio";
 import { png, type Sample } from "./samples";
 import { covered, overflow, settle, shoot, sizes, watch } from "./site";
 
@@ -132,12 +132,26 @@ test.describe("the home page", () => {
     await expect.poll(async () => await buttons(page)).toContain("Prints, postcards, a flag");
     await page.getByRole("button", { name: "Your pages" }).click();
     await expect(page.getByRole("dialog").locator(".shelf-tools")).toHaveCount(1);
+    await page.goto("/");
+    // Who comes back to a page that is finished can begin anew, and change their mind about it.
+    const name = page.getByRole("textbox", { name: "Name on the page" });
+    await expect(name).toHaveValue("Uma Teller");
+    await page.getByRole("button", { name: "Start again" }).first().click();
+    await expect(name).toHaveValue("Dot Marigold");
+    await undo(page).click();
+    await expect(name).toHaveValue("Uma Teller");
   });
 
   test("the file of the home page can be taken along", async ({ page }) => {
     await page.goto("/");
     await settle(page);
-    const html = await textOf(await downloaded(page, () => page.getByRole("button", { name: "Download this page" }).click()));
+    const label = page.locator(".care-label");
+    await expect(label).toContainText(/\d+ KB, in one piece/);
+    const told = Number(/(\d+) KB, in one piece/.exec(await label.innerText())?.[1]);
+    const file = await downloaded(page, () => page.getByRole("button", { name: "Download this page" }).click());
+    const html = await textOf(file);
+    // The label says what the file weighs, not what it might.
+    expect(told).toBe(Math.round((await bytesOf(file)).length / 1000));
     const { visitor, asked } = await published(page, html);
     await expect(visitor.getByRole("heading", { level: 1 })).toHaveText("Dot Marigold");
     expect(asked).toEqual([]);
@@ -190,13 +204,8 @@ test.describe("on a phone, with a finger", () => {
     expect(Math.hypot(landed.x - to.x, landed.y - to.y)).toBeLessThan(6);
     await expect(bar).toBeVisible();
     // A press on the page beside it lets go of it.
-    await page.evaluate(() => {
-      const seen: string[] = [];
-      Object.assign(window, { seen });
-      for (const type of ["pointerdown", "pointerup", "pointercancel", "click"]) window.addEventListener(type, (event) => seen.push(`${type} ${(event.target as Element).className || (event.target as Element).tagName}`), true);
-    });
     await page.touchscreen.tap(66, 560);
-    await expect(bar, String(await page.evaluate(() => (window as unknown as { seen: string[] }).seen.join(", ")))).toBeHidden();
+    await expect(bar).toBeHidden();
   });
 
   test("the workspace: edit in the sheet, see it on the page, export", async ({ page }) => {
@@ -492,12 +501,14 @@ test.describe("the workspace", () => {
       (desk, { data, name }) => {
         const moved = new DataTransfer();
         moved.items.add(new File([Uint8Array.from(atob(data), (letter) => letter.charCodeAt(0))], name, { type: "image/png" }));
+        moved.items.add(new File(["Shop https://example.com/shop"], "links.txt", { type: "text/plain" }));
         for (const type of ["dragenter", "dragover", "drop"]) desk.dispatchEvent(new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer: moved }));
       },
       { data: file.buffer.toString("base64"), name: file.name },
     );
     const ask = page.getByRole("dialog", { name: "Where should the picture go?" });
     await expect(ask).toBeVisible();
+    await expect(page.getByText("1 file was left out.")).toBeVisible();
     await settle(page);
     await shoot(page, "linkbio-picture");
     await ask.getByRole("button", { name: "As the profile picture" }).click();
@@ -520,10 +531,19 @@ test.describe("the workspace", () => {
     await expect(taking.getByRole("img", { name: /QR code for/ })).toBeVisible();
     await settle(page);
     await shoot(page, "linkbio-qr");
-    const code = pngSize(await bytesOf(await downloaded(page, () => taking.getByRole("button", { name: "Download PNG" }).click())));
+    const take = async () => bytesOf(await downloaded(page, () => taking.getByRole("button", { name: "Download PNG" }).click()));
+    const plain = await take();
+    const code = pngSize(plain);
     expect(code.mark).toBe("89504e470d0a1a0a");
     expect(code.width).toBe(code.height);
     expect(code.width).toBeGreaterThan(900);
+    expect(await scanned(page, plain)).toBe("https://dot.example.com/links");
+    // Dressed up it can still be read.
+    await taking.getByRole("button", { name: "Colour of the page" }).click();
+    await taking.getByText("Round", { exact: true }).click();
+    const dressed = await take();
+    expect(dressed.equals(plain)).toBe(false);
+    expect(await scanned(page, dressed)).toBe("https://dot.example.com/links");
 
     await taking.getByRole("tab", { name: "Share card" }).click();
     await expect(taking.getByRole("button", { name: "Download PNG" })).toBeEnabled();
@@ -655,12 +675,38 @@ test.describe("the workspace", () => {
     expect(problems).toEqual([]);
   });
 
+  test("a page that cannot be stored is not lost by opening another one", async ({ page }) => {
+    await openDesk(page);
+    await row(page, ZINE).click();
+    // From here on the browser has no room left.
+    await page.evaluate(() => {
+      IDBObjectStore.prototype.put = () => {
+        throw new DOMException("full", "QuotaExceededError");
+      };
+    });
+    await page.getByRole("textbox", { name: "Title", exact: true }).fill("The last lemon");
+    await expect(page.getByText("Not saved. Download a backup.")).toBeVisible();
+    const pages = page.getByRole("dialog", { name: "Your pages" });
+    await page.getByRole("button", { name: "Your pages" }).click();
+    await pages.getByRole("button", { name: /^Blank page/ }).click();
+    await expect(page.getByText(/could not be saved in this browser, so it stays open/)).toBeVisible();
+    expect(await buttons(page)).toContain("The last lemon");
+    await shoot(page, "linkbio-refused");
+    // Somebody who does not need it can still go on.
+    await page.getByRole("button", { name: "Open anyway" }).click();
+    await expect.poll(async () => (await buttons(page)).includes("The last lemon")).toBe(false);
+  });
+
   test("two hundred links at once", async ({ page }) => {
     await openDesk(page);
     const before = (await buttons(page)).length;
     await page.getByRole("button", { name: "Links from a list" }).click();
     const list = page.getByRole("dialog", { name: "Links from a list" });
-    await list.getByRole("textbox", { name: "Your list" }).fill(Array.from({ length: 200 }, (_, at) => `Stall number ${at + 1}, https://example.com/stalls/${at + 1}`).join("\n"));
+    const stalls = (count: number) => Array.from({ length: count }, (_, at) => `Stall number ${at + 1}, https://example.com/stalls/${at + 1}`).join("\n");
+    // More than a page holds is said, not cut off.
+    await list.getByRole("textbox", { name: "Your list" }).fill(stalls(600));
+    await expect(list.getByRole("button", { name: /^The page has room for \d+ more blocks$/ })).toBeDisabled();
+    await list.getByRole("textbox", { name: "Your list" }).fill(stalls(200));
     await list.getByRole("button", { name: "Put 200 links on the page" }).click();
     await expect.poll(async () => (await buttons(page)).length).toBe(before + 200);
     // Typing in the last of them still keeps up.

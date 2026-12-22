@@ -1,3 +1,5 @@
+import { GAPS } from "./letters";
+
 /** Alphabets that have a file of their own. A page takes one along only when it has such letters. */
 export const ALPHABETS = ["ext", "vietnamese", "cyrillic"] as const;
 export type Alphabet = (typeof ALPHABETS)[number];
@@ -85,6 +87,7 @@ const spans = (range: string): Span[] =>
     return [parseInt(from, 16), parseInt(to, 16)];
   });
 const TABLE: Record<Alphabet, Span[]> = { ext: spans(RANGES.ext), vietnamese: spans(RANGES.vietnamese), cyrillic: spans(RANGES.cyrillic) };
+const HOLES = new Map(Object.entries(GAPS).map(([name, range]) => [name, spans(range ?? "")]));
 const basic = spans(BASIC);
 const within = (list: readonly Span[], letter: string) => {
   const code = letter.codePointAt(0) ?? 0;
@@ -94,13 +97,12 @@ const within = (list: readonly Span[], letter: string) => {
 /** Which of its other alphabets a font needs for a text, and the letters it does not have at all. */
 export function lettersFor(font: FontDef, text: string): { parts: Alphabet[]; missing: string[] } {
   let rest = [...new Set(text)].filter((letter) => !within(basic, letter));
-  const has = (part: Alphabet) => font.letters?.includes(part) ?? false;
+  const has = (part: Alphabet, letter: string) => Boolean(font.letters?.includes(part)) && within(TABLE[part], letter) && !within(HOLES.get(`${font.id}-${part}`) ?? [], letter);
   const parts: Alphabet[] = [];
   for (const part of ["cyrillic", "vietnamese", "ext"] as const) {
-    if (!has(part)) continue;
-    const own = rest.filter((letter) => within(TABLE[part], letter));
+    const own = rest.filter((letter) => has(part, letter));
     // Two files share a few letters. For those alone the smaller alphabet does not come along.
-    if (!own.length || (part === "vietnamese" && has("ext") && own.every((letter) => within(TABLE.ext, letter)))) continue;
+    if (!own.length || (part === "vietnamese" && own.every((letter) => has("ext", letter)))) continue;
     parts.push(part);
     rest = rest.filter((letter) => !own.includes(letter));
   }

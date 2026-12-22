@@ -60,6 +60,8 @@ export function Stage({ ref, doc, addresses, title, selected = null, onSelect, p
   const frame = useRef<HTMLIFrameElement>(null);
   const layer = useRef<HTMLDivElement>(null);
   const grab = useRef<Grab | null>(null);
+  /** Where a press beside the stickers began. */
+  const beside = useRef<{ x: number; y: number } | null>(null);
   /** Places given to stickers that are not drawn yet. */
   const given = useRef<{ x: number; y: number }[]>([]);
   const [first] = useState(() => frameHtml(renderPreview(doc)));
@@ -404,9 +406,13 @@ export function Stage({ ref, doc, addresses, title, selected = null, onSelect, p
     <div
       className={`stage ${mark.over ? "is-over" : ""}`}
       data-preview=""
-      onClick={(event) => {
+      onPointerDown={({ target, clientX: x, clientY: y }) => {
+        beside.current = (target as Element).closest(".held") ? null : { x, y };
+      }}
+      onPointerUp={({ clientX, clientY }) => {
         // On a phone the page on the home page takes no presses itself, so that a finger can scroll past it.
-        if (!(event.target as Element).closest(".held")) onPick?.(null);
+        if (beside.current && Math.hypot(clientX - beside.current.x, clientY - beside.current.y) < 10) onPick?.(null);
+        beside.current = null;
       }}
     >
       <div className="stage-in">

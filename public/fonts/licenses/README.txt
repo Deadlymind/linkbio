@@ -1,4 +1,4 @@
-Fonts bundled with LinkBio (Latin subsets, WOFF2). Licence texts are in this folder.
+Fonts bundled with LinkBio (WOFF2). Licence texts are in this folder. The files in /letters are further alphabets of the same families.
 
 inter.woff2  inter  OFL-1.1  (from @fontsource-variable/inter@5.3.2)
 outfit.woff2  outfit  OFL-1.1  (from @fontsource-variable/outfit@5.3.1)
