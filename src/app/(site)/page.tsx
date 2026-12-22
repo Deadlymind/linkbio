@@ -3,6 +3,7 @@ import {
   ArrowRight, Blocks, Contrast, FileCode2, FolderArchive, GripVertical, Languages, Palette, QrCode, ShieldCheck, Smartphone, Timer, Undo2, UserRoundX, WifiOff,
 } from "lucide-react";
 import { ZipContents } from "@/components/landing/zip-contents";
+import { Intro } from "@/components/landing/intro";
 import { PhoneDemo } from "@/components/landing/phone-demo";
 import { Button } from "@/components/ui/button";
 import { EXAMPLES } from "@/lib/bio/examples";
@@ -55,12 +56,7 @@ export default function HomePage() {
             <p className="inline-flex items-center gap-2 rounded-full border bg-background px-3 py-1 text-xs font-medium">
               <span className="size-2 rounded-full bg-brand-2" aria-hidden="true" /> Free · no account · you host it
             </p>
-            <h1 className="mt-5 text-4xl leading-[1.05] font-bold tracking-tight text-balance sm:text-6xl">
-              Your link-in-bio page, as <span className="text-brand">one file you own</span>.
-            </h1>
-            <p className="mt-5 max-w-xl text-lg text-pretty text-muted-foreground">
-              Build the page in your browser, export a single self-contained <code className="rounded bg-muted px-1.5 py-0.5 text-[0.9em]">index.html</code>, and host it wherever you like. No subscription, no tracking, and nobody who can take it down but you.
-            </p>
+            <Intro />
             <div className="mt-8 flex flex-wrap gap-3">
               <Button asChild size="lg" className="h-11 bg-brand px-5 text-base text-brand-foreground hover:bg-brand/90">
                 <Link href="/builder/">

@@ -12,7 +12,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { reviewDoc } from "@/lib/bio/checks";
 import type { Issue } from "@/lib/bio/checks";
 import { contrast, fixContrast, luminance } from "@/lib/bio/color";
-import { downloadBlob, exportSingle, exportZip, formatBytes, slugify } from "@/lib/bio/export";
+import { downloadBlob, exportSingle, exportZip, FontReadError, formatBytes, slugify } from "@/lib/bio/export";
 import type { SingleExport, ZipExport } from "@/lib/bio/export";
 import { makeQr, qrToPng } from "@/lib/bio/qr";
 import type { QrOptions } from "@/lib/bio/qr";
@@ -75,7 +75,7 @@ function DownloadTab({ doc, onJump }: { doc: PageDoc; onJump: (issue: Issue) => 
         setFailed(null);
       })
       .catch((e: unknown) => {
-        if (!cancelled) setFailed(e instanceof Error ? e.message : "The export could not be created.");
+        if (!cancelled) setFailed(e instanceof FontReadError ? e.message : t("The export could not be created."));
       });
     return () => {
       cancelled = true;
@@ -127,11 +127,11 @@ function DownloadTab({ doc, onJump }: { doc: PageDoc; onJump: (issue: Issue) => 
           </div>
           <p className="mt-1 flex-1 text-sm text-muted-foreground">Everything inside one file: styles, pictures and fonts. Paste it anywhere that accepts HTML.</p>
           <p className="tabular mt-2 text-xs text-muted-foreground">{s && ready ? `index.html · ${formatBytes(s.bytes)}` : "Preparing…"}</p>
-          <div className="mt-3 flex gap-2">
-            <Button type="button" variant="outline" className="flex-1" disabled={!ready} onClick={() => s && downloadBlob(s.html, "text/html;charset=utf-8", "index.html")}>
+          <div className="mt-3 flex flex-wrap gap-2">
+            <Button type="button" variant="outline" className="h-auto min-h-9 flex-auto" disabled={!ready} onClick={() => s && downloadBlob(s.html, "text/html;charset=utf-8", "index.html")}>
               <Download /> Download
             </Button>
-            <Button type="button" variant="outline" className="flex-1" disabled={!ready} onClick={() => void copy()}>
+            <Button type="button" variant="outline" className="h-auto min-h-9 flex-auto" disabled={!ready} onClick={() => void copy()}>
               <ClipboardCopy /> Copy HTML
             </Button>
           </div>

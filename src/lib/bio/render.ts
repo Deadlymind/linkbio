@@ -3,6 +3,7 @@ import { contrast, mix, readableOn, rgba } from "./color";
 import { fontStack, getFont } from "./fonts";
 import type { FontDef } from "./fonts";
 import { getPlatform, iconSvg } from "./icons";
+import { pageText } from "./page-copy";
 import { buildScript } from "./runtime";
 import type { Asset, Block, ContactKind, LinkBlock, PageDoc, Theme, VCardBlock } from "./types";
 import { checkUrl, contactHref, parseVideo, safeUrl } from "./url";
@@ -72,7 +73,7 @@ const CONTACT_ICON: Record<ContactKind, string> = {
 };
 
 export function pageTitle(doc: PageDoc): string {
-  return doc.settings.title.trim() || doc.profile.name.trim() || doc.name.trim() || t("Links");
+  return doc.settings.title.trim() || doc.profile.name.trim() || doc.name.trim() || pageText(doc.settings.lang, "Links");
 }
 
 export function pageDescription(doc: PageDoc): string {
@@ -116,7 +117,9 @@ function inRange(n: number, from: string, until: string): boolean {
 
 function unitLabel(lang: string, unit: "day" | "hour" | "minute" | "second", fallback: string): string {
   try {
-    const parts = new Intl.NumberFormat(lang, { style: "unit", unit, unitDisplay: "short" }).formatToParts(2);
+    // A caption sits below a changing number. Avoid the dual forms in Arabic
+    // and Hebrew, which would keep saying "two days" as the timer changes.
+    const parts = new Intl.NumberFormat(lang, { style: "unit", unit, unitDisplay: "short" }).formatToParts(3);
     const label = parts.find((p) => p.type === "unit")?.value;
     return label && label.length <= 8 ? label : fallback;
   } catch {
@@ -405,7 +408,7 @@ function renderBlock(ctx: Ctx, b: Block): string {
           const href = safeUrl(it.url);
           if (!href) return "";
           const p = getPlatform(it.platform);
-          const label = p.id === "medium" ? p.label : t(p.label);
+          const label = pageText(ctx.doc.settings.lang, p.label);
           return `<li><a ${linkAttrs(href, true)} title="${esc(label)}">${iconSvg(p.icon)}<span class="sr">${esc(label)}</span></a></li>`;
         })
         .join("");
@@ -415,24 +418,24 @@ function renderBlock(ctx: Ctx, b: Block): string {
       const v = parseVideo(b.url);
       if (!v) return "";
       ctx.needs.video = true;
-      const title = b.title.trim() || t("Watch the video");
+      const title = b.title.trim() || pageText(ctx.doc.settings.lang, "Watch the video");
       const poster = img(ctx, b.posterId, "", "vd__poster");
       return (
         `<div class="vd"><a class="vd__link" ${linkAttrs(v.watchUrl, true)} data-embed="${esc(v.embedUrl)}" data-title="${esc(title)}">` +
         `${poster}${poster ? '<span class="vd__shade"></span>' : ""}` +
         `<span class="vd__play"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7 4.5v15a1 1 0 0 0 1.5.86l12.5-7.5a1 1 0 0 0 0-1.72L8.5 3.64A1 1 0 0 0 7 4.5z"/></svg></span>` +
         `<span class="vd__title">${esc(title)}</span>` +
-        `<span class="vd__note">${esc(t("Plays from {provider}. Nothing loads until you press play.", { provider: v.providerName }))}</span></a></div>`
+        `<span class="vd__note">${esc(pageText(ctx.doc.settings.lang, "Plays from {provider}. Nothing loads until you press play.", { provider: v.providerName }))}</span></a></div>`
       );
     }
     case "contact": {
       const href = contactHref(b);
-      return button({ href, label: b.label || t("Contact"), lead: iconSvg(CONTACT_ICON[b.kind], { size: 22 }), newTab: b.kind === "link" });
+      return button({ href, label: b.label || pageText(ctx.doc.settings.lang, "Contact"), lead: iconSvg(CONTACT_ICON[b.kind], { size: 22 }), newTab: b.kind === "link" });
     }
     case "vcard": {
       if (![b.firstName, b.lastName, b.org].some((s) => s.trim())) return "";
       const href = ctx.opts.vcardHref(b);
-      return `<a class="btn" href="${esc(href)}" download="${esc(vcardFileName(b))}"><span class="btn__lead">${iconSvg("user-plus", { size: 22 })}</span><span class="btn__label">${esc(b.label || t("Save contact"))}</span><span class="btn__trail" aria-hidden="true"></span></a>`;
+      return `<a class="btn" href="${esc(href)}" download="${esc(vcardFileName(b))}"><span class="btn__lead">${iconSvg("user-plus", { size: 22 })}</span><span class="btn__label">${esc(b.label || pageText(ctx.doc.settings.lang, "Save contact"))}</span><span class="btn__trail" aria-hidden="true"></span></a>`;
     }
     case "countdown": {
       const ms = Date.parse(b.target);
@@ -449,7 +452,7 @@ function renderBlock(ctx: Ctx, b: Block): string {
         `<div class="cd" data-cd="${ms}">` +
         (b.title.trim() ? `<p class="cd__title">${esc(b.title)}</p>` : "") +
         `<div class="cd__grid" role="timer" hidden>${units.map(([u, l]) => `<div><b data-u="${u}">00</b><span>${esc(l)}</span></div>`).join("")}</div>` +
-        `<p class="cd__done" hidden>${esc(b.doneText || t("It's time!"))}</p>` +
+        `<p class="cd__done" hidden>${esc(b.doneText || pageText(ctx.doc.settings.lang, "It's time!"))}</p>` +
         `<p class="cd__date"><time datetime="${esc(new Date(ms).toISOString())}">${esc(formatDate(lang, b.target))}</time></p></div>`
       );
     }
@@ -480,10 +483,10 @@ export function renderPage(doc: PageDoc, opts: RenderOptions): Rendered {
   const preview = opts.mode === "preview";
 
   const avatar = p.avatarId && doc.assets[p.avatarId]
-    ? `<span class="av av--${p.avatarShape}${p.avatarRing ? " av--ring" : ""}">${img(ctx, p.avatarId, p.name ? t("Portrait of {name}", { name: p.name }) : t("Profile picture")).replace(' loading="lazy"', "")}</span>`
+    ? `<span class="av av--${p.avatarShape}${p.avatarRing ? " av--ring" : ""}">${img(ctx, p.avatarId, p.name ? pageText(doc.settings.lang, "Portrait of {name}", { name: p.name }) : pageText(doc.settings.lang, "Profile picture")).replace(' loading="lazy"', "")}</span>`
     : "";
   const verified = p.verified
-    ? iconSvg("badge-check", { className: "vf", size: 20, stroke: 2.4 }).replace('aria-hidden="true" focusable="false"', () => `role="img" aria-label="${esc(t("Verified"))}" focusable="false"`)
+    ? iconSvg("badge-check", { className: "vf", size: 20, stroke: 2.4 }).replace('aria-hidden="true" focusable="false"', () => `role="img" aria-label="${esc(pageText(doc.settings.lang, "Verified"))}" focusable="false"`)
     : "";
   const profile =
     avatar || p.name.trim() || p.handle.trim() || p.bio.trim()
@@ -584,7 +587,7 @@ export function linkProblems(doc: PageDoc): { blockId: string; message: string }
       return;
     }
     const r = checkUrl(value, { webOnly });
-    if (!r.ok) out.push({ blockId, message: `${what}: ${t(r.message)}` });
+    if (!r.ok) out.push({ blockId, message: `${what}: ${r.message}` });
   };
   for (const b of doc.blocks) {
     if (!b.visible) continue;

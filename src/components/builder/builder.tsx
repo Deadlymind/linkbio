@@ -214,8 +214,8 @@ export function Builder() {
         <div className={cn("min-h-0 min-w-0 flex-1 flex-col lg:flex", view === "preview" ? "flex max-lg:h-[calc(100dvh-10.5rem)]" : "hidden")}>
           <Preview key={store.session} doc={doc} device={device} selectedId={selected} onSelect={selectFromPreview} replay={replay} />
           <div className="flex items-center justify-between gap-3 border-t bg-background px-3 py-1.5 text-xs text-muted-foreground">
-            <span>
-              {DEVICES[device].label} · {DEVICES[device].w} × {DEVICES[device].h}
+            <span translate="no">
+              {t(device === "phone" ? "Mobile phone" : DEVICES[device].label)} · <bdi dir="ltr">{DEVICES[device].w} × {DEVICES[device].h}</bdi>
             </span>
             <span className="hidden truncate sm:inline">This is the exported page itself. Links are switched off here; click a block to edit it.</span>
             <ToggleGroup type="single" size="sm" variant="outline" spacing={0} value={device} onValueChange={(v) => v && setDevice(v as Device)} aria-label="Preview size" className="md:hidden">

@@ -152,7 +152,7 @@ export function Preview({ doc, device, selectedId, onSelect, replay }: {
   const scale = box.w && box.h ? Math.min(1, (box.w - pad * 2) / outerW, (box.h - pad * 2) / outerH) : 0;
 
   return (
-    <div ref={stage} className="bg-dots relative min-h-0 flex-1 overflow-hidden">
+    <div ref={stage} dir="ltr" className="bg-dots relative min-h-0 flex-1 overflow-hidden">
       <div
         className={cn("absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 transition-opacity", scale ? "opacity-100" : "opacity-0")}
         style={{ width: outerW * scale, height: outerH * scale }}

@@ -59,7 +59,7 @@ export function starterBlock(block: Block): Block {
 export function starterDoc(doc: PageDoc, example = false): PageDoc {
   return refresh({
     ...mark(doc, ["name"]),
-    profile: refresh(mark(doc.profile, example ? ["bio", "handle"] : ["name", "bio"])),
+    profile: refresh(mark(doc.profile, example ? ["bio", "handle"] : ["name", "bio", "handle"])),
     settings: refresh(mark(doc.settings, ["title", "description", "lang", "dir"])),
     blocks: doc.blocks.map(starterBlock),
   });

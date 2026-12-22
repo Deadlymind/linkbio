@@ -31,6 +31,7 @@ function bytesToBase64(bytes: Uint8Array): string {
 }
 
 const fontCache = new Map<string, Promise<Uint8Array>>();
+export class FontReadError extends Error {}
 
 /** Reads one of the app's own bundled font files (same origin, cached by the browser). */
 function loadFont(font: FontDef): Promise<Uint8Array> {
@@ -38,8 +39,10 @@ function loadFont(font: FontDef): Promise<Uint8Array> {
   let p = fontCache.get(font.id);
   if (!p) {
     p = fetch(`/fonts/${font.file}`).then(async (r) => {
-      if (!r.ok) throw new Error(t("Could not read the font {font}", { font: font.label }));
+      if (!r.ok) throw new Error();
       return new Uint8Array(await r.arrayBuffer());
+    }).catch(() => {
+      throw new FontReadError(t("Could not read the font {font}", { font: font.label }));
     });
     p.catch(() => fontCache.delete(font.id));
     fontCache.set(font.id, p);
@@ -205,8 +208,9 @@ function hostingReadme(doc: PageDoc, paths: string[], hasSocial: boolean, render
     ];
     if (rendered.usesFrames) lines.push("- " + t("A video loads only after someone presses play."));
     lines.push(
-      "- " + (rendered.script ? t("Not for links, images, text, social icons, the save-contact button or the FAQ, which uses the browser's own open-and-close element. A tiny inline script is added only when you use a countdown, a scheduled link or a video. Without JavaScript the countdown shows its date, the video becomes a normal link, and scheduled links stay hidden.") : t("No JavaScript at all")),
-      "- " + t("A strict Content-Security-Policy is built in") + ". " + t("If you add scripts or embeds, update the Content-Security-Policy in index.html."),
+      "- " + (rendered.script ? t("Does the page need JavaScript?") + "\n  " + t("Not for links, images, text, social icons, the save-contact button or the FAQ, which uses the browser's own open-and-close element. A tiny inline script is added only when you use a countdown, a scheduled link or a video. Without JavaScript the countdown shows its date, the video becomes a normal link, and scheduled links stay hidden.") : t("No JavaScript at all")),
+      "- " + t("A strict Content-Security-Policy is built in"),
+      "  " + t("If you add scripts or embeds, update the Content-Security-Policy in index.html."),
     );
     if (hasSocialFile && !hasSocial) lines.push("- " + t("The social preview image needs the page address to work. Set it in Settings."));
     lines.push(

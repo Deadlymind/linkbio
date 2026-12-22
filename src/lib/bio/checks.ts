@@ -93,7 +93,7 @@ export function reviewDoc(doc: PageDoc): Issue[] {
     issues.push({ level: "info", message: t("No page address set yet. Add it for a canonical link, share previews and the QR code."), where: "settings" });
   } else {
     const r = checkUrl(doc.settings.url, { webOnly: true });
-    if (!r.ok) issues.push({ level: "error", message: `${t("Page address")}: ${t(r.message)}`, where: "settings" });
+    if (!r.ok) issues.push({ level: "error", message: `${t("Page address")}: ${r.message}`, where: "settings" });
   }
   if (doc.settings.socialImageId && !doc.settings.url.trim()) {
     issues.push({ level: "warning", message: t("The social preview image needs the page address to work. Set it in Settings."), where: "settings" });

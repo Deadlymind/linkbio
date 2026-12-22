@@ -260,7 +260,9 @@ export function DesignPanel({ doc, store, onReplay }: { doc: PageDoc; store: Doc
               <ColorField label="Accent" value={t.colors.accent} onChange={(accent) => setColor({ accent }, "accent")} />
             </div>
             <p className="text-xs text-muted-foreground">
-              The accent colours highlighted links, the picture ring, the badge and filled social icons. Text on it is set to {readableOn(t.colors.accent) === "#ffffff" ? "white" : "black"} automatically.
+              {readableOn(t.colors.accent) === "#ffffff"
+                ? translate("The accent colours highlighted links, the picture ring, the badge and filled social icons. Text on it is set to white automatically.")
+                : translate("The accent colours highlighted links, the picture ring, the badge and filled social icons. Text on it is set to black automatically.")}
             </p>
             <ContrastCard title="Page text contrast" report={tc} onFix={() => setColor({ text: tc.suggestion })} />
           </AccordionContent>

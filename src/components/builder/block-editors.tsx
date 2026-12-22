@@ -369,7 +369,7 @@ const CONTACT_KINDS: { value: ContactKind; label: string; field: string; placeho
   { value: "phone", label: "Phone call", field: "Phone number", placeholder: "+1 555 123 4567" },
   { value: "sms", label: "Text message", field: "Phone number", placeholder: "+1 555 123 4567", message: "Prefilled message (optional)" },
   { value: "whatsapp", label: "WhatsApp", field: "Phone number with country code", placeholder: "+1 555 123 4567", message: "Prefilled message (optional)" },
-  { value: "telegram", label: "Telegram", field: "User name", placeholder: "@yourname" },
+  { value: "telegram", label: "Telegram", field: "User name", placeholder: "@mirasolano" },
   { value: "link", label: "Other messaging link", field: "Link", placeholder: "https://example.com/chat" },
 ];
 

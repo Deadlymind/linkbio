@@ -26,12 +26,10 @@ const MAX_IMPORT = 40 * 1024 * 1024;
 function timeAgo(ms: number): string {
   const s = Math.max(0, Math.round((Date.now() - ms) / 1000));
   if (s < 60) return t("just now");
-  if (locale() !== "en" && s < 86400) {
+  if (s < 86400) {
     const minutes = s < 3600;
     return new Intl.RelativeTimeFormat(locale(), { style: "short" }).format(-Math.floor(s / (minutes ? 60 : 3600)), minutes ? "minute" : "hour");
   }
-  if (s < 3600) return `${Math.floor(s / 60)} min ago`;
-  if (s < 86400) return `${Math.floor(s / 3600)} h ago`;
   return new Date(ms).toLocaleDateString(locale(), { day: "numeric", month: "short", year: "numeric" });
 }
 
@@ -136,7 +134,7 @@ export function PagesDialog({ doc, store, open, onOpenChange }: { doc: PageDoc; 
             <h3 id="saved-heading" className="font-sans text-sm font-semibold">
               Saved in this browser
             </h3>
-            <div className="flex gap-2">
+            <div className="flex flex-wrap gap-2">
               <input ref={file} type="file" accept="application/json,.json" className="sr-only" aria-label="Import a LinkBio JSON file" onChange={(e) => void importFile(e.target.files?.[0])} />
               <Button type="button" variant="outline" size="sm" onClick={() => file.current?.click()}>
                 <FileUp /> Import JSON
@@ -153,17 +151,17 @@ export function PagesDialog({ doc, store, open, onOpenChange }: { doc: PageDoc; 
               <li className="p-4 text-sm text-muted-foreground">Nothing saved yet.</li>
             ) : (
               pages.map((page) => {
-                const p = page.id === doc.id ? { ...page, name: doc.name, blocks: doc.blocks.length } : page;
+                const p = page.id === doc.id ? { ...page, name: doc.name, blocks: doc.blocks.length, updatedAt: doc.updatedAt } : page;
                 return (
-                  <li key={p.id} className={cn("flex items-center gap-3 p-2.5", p.id === doc.id && "bg-brand-soft/50")}>
+                  <li key={p.id} className={cn("flex flex-wrap items-center gap-2 p-2.5 sm:gap-3", p.id === doc.id && "bg-brand-soft/50")}>
                     <span className="size-3 shrink-0 rounded-full ring-1 ring-black/10" style={{ background: p.accent }} aria-hidden="true" />
-                    <div className="min-w-0 flex-1">
+                    <div className="min-w-28 flex-1">
                       <p className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-sm font-medium">
                         <span className="max-w-full min-w-0 truncate" dir="auto" translate="no">{p.name}</span>
-                        {p.id === doc.id ? <span className="shrink-0 rounded-full bg-brand px-1.5 py-0.5 text-[10px] font-medium text-brand-foreground">Open</span> : null}
+                        {p.id === doc.id ? <span className="max-w-full rounded-full bg-brand px-1.5 py-0.5 text-[10px] font-medium text-brand-foreground">Current page</span> : null}
                       </p>
-                      <p className="text-xs text-muted-foreground">
-                        {plural(p.blocks, "{count} block", "{count} blocks")} {t("· edited")} {timeAgo(p.updatedAt)}
+                      <p className="text-xs text-muted-foreground" translate="no">
+                        {plural(p.blocks, "{count} block", "{count} blocks")} · {t("Last edited {when}", { when: timeAgo(p.updatedAt) })}
                       </p>
                     </div>
                     {p.id !== doc.id ? (
