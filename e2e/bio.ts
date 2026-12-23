@@ -195,6 +195,10 @@ export function differences(one: Part[], other: Part[]): string[] {
   return [...list, ...left.map(({ name }) => `${name} is new`)].slice(0, 12);
 }
 
+/** The same for a page of the classic design. The entrance has a wrapper of its own today, and a date is written for the reader's own clock. */
+export const partsAsBefore = async (body: Locator): Promise<Part[]> =>
+  (await partsOf(body)).filter(({ name }) => !/^(div|time)\.(in)?( |$)/.test(name)).map((one) => ({ ...one, name: one.name.replace("profile.in", "profile").replace("blk.in", "blk") }));
+
 /** Everything the classic design keeps, letter by letter. */
 export const classicStore = (page: Page): Promise<string> =>
   page.evaluate(async () => {

@@ -6,7 +6,7 @@ import { pathToFileURL } from "node:url";
 import { type Browser, expect, type Page, test } from "@playwright/test";
 import { unzipSync } from "fflate";
 import { THEMES } from "../src/lib/bio/themes";
-import { bytesOf, differences, downloaded, exported, inside, openBackup, openDesk, partsOf, published, storeOld } from "./bio";
+import { bytesOf, differences, downloaded, exported, inside, openBackup, openDesk, partsAsBefore, partsOf, published, storeOld } from "./bio";
 import { settle, shoot, watch } from "./site";
 
 const old = JSON.parse(readFileSync("src/lib/bio/fixtures/page-v1.json", "utf8"));
@@ -99,11 +99,9 @@ test("a page of the classic design looks the way it did there, on the phone and 
   const { visitor: then } = await published(page, before);
   const { visitor: now } = await published(page, await exported(page));
   const found: string[] = [];
-  // The entrance has a wrapper of its own today, and the date is written for the reader's own clock.
-  const parts = async (of: Page) => (await partsOf(of.locator("body"))).filter(({ name }) => !/^(div|time)\.(in)?( |$)/.test(name)).map((one) => ({ ...one, name: one.name.replace("profile.in", "profile").replace("blk.in", "blk") }));
   for (const width of [320, 390, 768, 1280]) {
     for (const one of [then, now]) await one.setViewportSize({ width, height: 800 });
-    const [was, is] = [await parts(then), await parts(now)];
+    const [was, is] = [await partsAsBefore(then.locator("body")), await partsAsBefore(now.locator("body"))];
     expect(was.length).toBeGreaterThan(90);
     found.push(...differences(was, is).map((one) => `${width}: ${one}`));
   }
