@@ -173,3 +173,18 @@
     padding-inline: 2px;
   }
 }
+
+/* The four ways to fill a button stay inside their buttons. */
+@media (max-width: 400px) {
+  html:not([lang="en"]) [data-slot="toggle-group"].grid {
+    display: flex;
+  }
+  html:not([lang="en"]) [data-slot="toggle-group"].grid > [data-slot="toggle-group-item"] {
+    flex: 1 1 auto;
+    width: auto;
+    min-width: min-content;
+    padding-inline: 6px;
+    font-size: 12px;
+    letter-spacing: -0.02em;
+  }
+}
