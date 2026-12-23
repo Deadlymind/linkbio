@@ -9,7 +9,7 @@ import { type Issue, reviewDoc } from "@/lib/bio/checks";
 import { contrast, fixContrast, luminance } from "@/lib/bio/color";
 import { uid } from "@/lib/bio/defaults";
 import { addAsset } from "@/lib/bio/edit";
-import { exportZip, type ZipExport } from "@/lib/bio/export";
+import { exportZip, reasonOf, type ZipExport } from "@/lib/bio/export";
 import { makeQr, type QrOptions, qrToPng } from "@/lib/bio/qr";
 import type { PageDoc } from "@/lib/bio/types";
 import { prettyUrl, safeUrl } from "@/lib/bio/url";
@@ -24,7 +24,7 @@ import { Window } from "./window";
 export type ExportTab = "page" | "qr" | "card";
 type Show = (issue: Pick<Issue, "where" | "blockId">) => void;
 
-const sorry = () => toast.error(t("The export could not be created."), { description: t("One of its fonts did not load. Check the connection and try again.") });
+const sorry = (error: unknown) => toast.error(t("The export could not be created."), { description: reasonOf(error) });
 
 const ICONS = { error: CircleX, warning: TriangleAlert, info: Info };
 
@@ -50,7 +50,7 @@ function Issues({ list, onShow }: { list: readonly Issue[]; onShow: Show }) {
 function PageFile({ doc, onShow }: { doc: PageDoc; onShow: Show }) {
   const [made, setMade] = useState<Made | null>(null);
   const [zip, setZip] = useState<(ZipExport & { of: PageDoc }) | null>(null);
-  const [failed, setFailed] = useState(false);
+  const [failed, setFailed] = useState("");
   const { busy, once } = useOnce(sorry);
   const issues = useMemo(() => reviewDoc(doc), [doc]);
   const serious = issues.filter((one) => one.level !== "info");
@@ -63,10 +63,13 @@ function PageFile({ doc, onShow }: { doc: PageDoc; onShow: Show }) {
         if (!active) return;
         setMade(file);
         setZip({ ...folder, of: doc });
-        setFailed(false);
+        setFailed("");
       },
-      () => {
-        if (active) setFailed(true);
+      (error) => {
+        if (!active) return;
+        setMade(null);
+        setZip(null);
+        setFailed(reasonOf(error));
       },
     );
     return () => {
@@ -88,7 +91,7 @@ function PageFile({ doc, onShow }: { doc: PageDoc; onShow: Show }) {
         ) : (
           <p className="export-good">
             <CircleCheck size={24} aria-hidden="true" />
-            <span>Everything checks out. The page is ready to publish.</span>
+            <span>Every link has a valid address, every text has enough contrast, and every picture has a description.</span>
           </p>
         )}
         <div className="export-main">
@@ -181,6 +184,7 @@ function QrCode({ desk }: { desk: Desk }) {
         ) : (
           <p className="note">{href ? "This address is too long for a QR code." : "Enter the page address to create its QR code."}</p>
         )}
+        {code && code.level !== look.level ? <p className="note note-bad">This address is long. The code only fits with a lower error correction than you chose, so test it before you print it.</p> : null}
       </div>
       <div className="fields">
         <LinkField label="Page address" web value={url} hint="The address people will reach after you upload the page. It is saved with the page settings." onChange={(next) => set((now) => ({ ...now, settings: { ...now.settings, url: next } }), "settings url")} />
@@ -230,17 +234,19 @@ function QrCode({ desk }: { desk: Desk }) {
 function ShareCard({ desk }: { desk: Desk }) {
   const { doc, set } = desk;
   const [card, setCard] = useState<{ canvas: HTMLCanvasElement; jpeg: string } | null>(null);
-  const [failed, setFailed] = useState(false);
+  const [failed, setFailed] = useState("");
   useEffect(() => {
     let active = true;
     shareCard(doc).then(
       (canvas) => {
         if (!active) return;
         setCard({ canvas, jpeg: canvas.toDataURL("image/jpeg", 0.9) });
-        setFailed(false);
+        setFailed("");
       },
-      () => {
-        if (active) setFailed(true);
+      (error) => {
+        if (!active) return;
+        setCard(null);
+        setFailed(reasonOf(error));
       },
     );
     return () => {
@@ -266,7 +272,9 @@ function ShareCard({ desk }: { desk: Desk }) {
           // eslint-disable-next-line @next/next/no-img-element -- drawn on this device a moment ago
           <img src={card.jpeg} width={CARD_WIDTH} height={CARD_HEIGHT} alt={t("Share card with the name, the first lines and the stickers of the page")} />
         ) : (
-          <p className="note">{failed ? "The card could not be drawn." : "Drawing the card…"}</p>
+          <p className="note">
+            <span>{failed ? "The card could not be drawn." : "Drawing the card…"}</span> <span data-user-content="">{failed}</span>
+          </p>
         )}
       </div>
       <p className="note">1200 × 630 pixels, the size that messengers and networks show with a link. It wears what your page wears.</p>

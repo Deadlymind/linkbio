@@ -1,6 +1,7 @@
 import { locale, t } from "@/i18n";
 import { strToU8, zipSync } from "fflate";
 import { type Alphabet, type FontDef, fontPath } from "./fonts";
+import { ImageError } from "./images";
 import { pageTitle, renderPage } from "./render";
 import type { Rendered } from "./render";
 import type { Asset, PageDoc, VCardBlock } from "./types";
@@ -16,8 +17,12 @@ const EXT: Record<Asset["mime"], string> = {
 };
 
 function dataUrlBytes(dataUrl: string): Uint8Array {
-  const base64 = dataUrl.slice(dataUrl.indexOf(",") + 1);
-  const bin = atob(base64);
+  let bin: string;
+  try {
+    bin = atob(dataUrl.slice(dataUrl.indexOf(",") + 1));
+  } catch {
+    throw new ImageError("This file could not be read as an image.");
+  }
   const bytes = new Uint8Array(bin.length);
   for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
   return bytes;
@@ -30,7 +35,15 @@ function bytesToBase64(bytes: Uint8Array): string {
 }
 
 const fontCache = new Map<string, Promise<Uint8Array>>();
-export class FontReadError extends Error {}
+class FontReadError extends Error {}
+
+/** Why an export or the share card did not work, for the one who waits for it. */
+export function reasonOf(error: unknown): string {
+  if (error instanceof FontReadError) return error.message;
+  if (error instanceof ImageError) return t("A picture on the page could not be read. Replace it or take it off the page.");
+  if (error instanceof RangeError) return t("This browser has not enough memory for it. Smaller pictures help.");
+  return t("The browser says: {reason}", { reason: error instanceof Error && error.message ? error.message : String(error) });
+}
 
 /** Reads one of the app's own bundled font files (same origin, cached by the browser). */
 function loadFont(font: FontDef, part?: Alphabet): Promise<Uint8Array> {
@@ -41,7 +54,7 @@ function loadFont(font: FontDef, part?: Alphabet): Promise<Uint8Array> {
       if (!r.ok) throw new Error();
       return new Uint8Array(await r.arrayBuffer());
     }).catch(() => {
-      throw new FontReadError(t("Could not read the font {font}", { font: font.label }));
+      throw new FontReadError(t("The font {font} did not load. Check the connection and try again.", { font: font.label }));
     });
     p.catch(() => fontCache.delete(path));
     fontCache.set(path, p);

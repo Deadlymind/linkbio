@@ -1,9 +1,10 @@
 /** Everything about many links at once: reading a pasted list, finding the same address twice, checking a page. */
 import { t } from "@/i18n";
 import { createBlock, uid } from "./defaults";
-import { detectPlatform, getPlatform } from "./icons";
-import type { LinkBlock, PageDoc, SocialBlock } from "./types";
-import { checkUrl, contactHref, parseVideo, prettyUrl, safeUrl } from "./url";
+import { detectPlatform, getPlatform, PLATFORMS } from "./icons";
+import { isPhone, readPhone } from "./phone";
+import type { ContactBlock, LinkBlock, PageDoc, SocialBlock } from "./types";
+import { chatNumber, checkUrl, contactHref, parseVideo, prettyUrl, safeUrl } from "./url";
 
 /** The letters in which spreadsheets on Windows save a plain CSV, by language. */
 const OLD_LETTERS: Record<string, string> = { pl: "windows-1250", ru: "windows-1251", uk: "windows-1251", tr: "windows-1254", ar: "windows-1256", ur: "windows-1256", vi: "windows-1258", ja: "shift_jis", ko: "euc-kr", zh: "gb18030" };
@@ -33,14 +34,25 @@ export function linkKey(input: string): string {
   return `${url.host.replace(/^www\./, "")}${url.pathname.replace(/\/+$/, "")}${query && `?${query}`}${url.hash.length > 1 ? url.hash : ""}`;
 }
 
+const OPENS: Record<string, string> = { ")": "(", "]": "[", "}": "{" };
+/** An address without the signs of the sentence around it. A bracket belongs to it when it was opened inside: /wiki/Foo_(bar) */
+function bare(word: string): string {
+  let text = word.replace(/^["'<([{“”‘’«]+/, "");
+  for (;;) {
+    const last = text.at(-1) ?? "";
+    const opens = OPENS[last];
+    if (opens ? text.split(last).length > text.split(opens).length : /["'>“”‘’»,;!]/.test(last) || /[^/]\.$/.test(text)) text = text.slice(0, -1);
+    else return text;
+  }
+}
+
 /** What was probably meant by an address with a slip of the finger in it, or null. */
 export function suggestUrl(input: string): string | null {
   const raw = input.trim();
   const schemed = /^["'<([{“‘«]*(?:h{0,3}t{1,3}p|w{2,4}[.,])/i.test(raw);
   // A text with spaces is a text, unless it starts like an address.
   if (!raw || checkUrl(raw).ok || (!schemed && /\s/.test(raw))) return null;
-  const fixed = raw
-    .replace(/^["'<([{“”‘’«]+|["'>)\]}“”‘’»,;]+$/g, "")
+  const fixed = bare(raw)
     .replace(/\\/g, "/")
     .replace(/^h{0,3}t{1,3}p{1,2}(s*)\s*[:;.,]*\s*\/[/\s]*/i, (_, s: string) => (s ? "https://" : "http://"))
     .replace(/^(https?:\/\/)(?:https?:?\/+)+/i, "$1")
@@ -81,7 +93,7 @@ const ENDINGS = new Set("com org net edu gov int info biz name io co me app dev 
 
 /** An address as people write it: with a scheme, with www, or a domain whose ending is a known one. */
 function asAddress(word: string): string {
-  const clean = word.replace(/^["'<([{“‘«]+|["'>)\]}”’»,;!]+$/g, "").replace(/([^/])\.$/, "$1");
+  const clean = bare(word);
   if (/^[a-z][a-z0-9+.-]*:\/\//i.test(clean) || /^(?:mailto|tel|sms|javascript|data|vbscript|file|blob):/i.test(clean) || /^www\./i.test(clean)) return clean;
   if (/^[^\s@/]+@[^\s@/]+\.[^\s@/]{2,}$/.test(clean)) return clean;
   const domain = /^(?:[\p{L}\p{N}](?:[\p{L}\p{N}-]*[\p{L}\p{N}])?\.)+(\p{L}{2,})(?::\d+)?(?:[/?#]\S*)?$/u.exec(clean);
@@ -109,12 +121,19 @@ export function titleFor(input: string): string {
   return /\p{L}{3}/u.test(words) && words.length <= 60 && !/^[\da-f]{8,}$/i.test(words) ? capital(words) : url.hostname.replace(/^www\./, "");
 }
 
-const entities: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " " };
+/** The names web pages have for letters and signs: those from 160 to 255 in their order, and the usual ones of the others. */
+const LETTERS = "nbsp iexcl cent pound curren yen brvbar sect uml copy ordf laquo not shy reg macr deg plusmn sup2 sup3 acute micro para middot cedil sup1 ordm raquo frac14 frac12 frac34 iquest Agrave Aacute Acirc Atilde Auml Aring AElig Ccedil Egrave Eacute Ecirc Euml Igrave Iacute Icirc Iuml ETH Ntilde Ograve Oacute Ocirc Otilde Ouml times Oslash Ugrave Uacute Ucirc Uuml Yacute THORN szlig agrave aacute acirc atilde auml aring aelig ccedil egrave eacute ecirc euml igrave iacute icirc iuml eth ntilde ograve oacute ocirc otilde ouml divide oslash ugrave uacute ucirc uuml yacute thorn yuml".split(" ");
+const SIGNS = new Map(Object.entries({ amp: 38, lt: 60, gt: 62, quot: 34, apos: 39, OElig: 338, oelig: 339, Scaron: 352, scaron: 353, ensp: 8194, emsp: 8195, thinsp: 8201, zwnj: 8204, zwj: 8205, lrm: 8206, rlm: 8207, ndash: 8211, mdash: 8212, lsquo: 8216, rsquo: 8217, sbquo: 8218, ldquo: 8220, rdquo: 8221, bdquo: 8222, bull: 8226, hellip: 8230, lsaquo: 8249, rsaquo: 8250, euro: 8364, trade: 8482, larr: 8592, rarr: 8594, hearts: 9829 }));
+function signOf(name: string): string | null {
+  const at = LETTERS.indexOf(name);
+  const code = at < 0 ? SIGNS.get(name) : at + 160;
+  return code ? String.fromCodePoint(code) : null;
+}
 const plain = (html: string) =>
   html
     .replace(/<[^>]*>/g, " ")
-    .replace(/&(?:#(\d{1,6})|#x([\da-f]{1,6})|(\w+));/gi, (all, dec?: string, hex?: string, name?: string) => {
-      if (name) return entities[name.toLowerCase()] ?? all;
+    .replace(/&(?:#(\d{1,7})|#x([\da-f]{1,6})|(\w+));/gi, (all, dec?: string, hex?: string, name?: string) => {
+      if (name) return signOf(name) ?? signOf(name.toLowerCase()) ?? all;
       const code = dec ? Number(dec) : parseInt(hex ?? "", 16);
       return code > 0 && code <= 0x10ffff ? String.fromCodePoint(code) : "";
     })
@@ -153,6 +172,23 @@ function apart(line: string): string[] {
   return all.length > 1 && all.every((one) => /^(?:https?:\/\/|www\.)/i.test(one) && asAddress(one)) ? all : [line];
 }
 
+const CALLS = /tel|phone|fon|mobil|cell|call|gsm|handy|ruf|whats|sms|portable|тел|моб|電話|电话|手机|전화|هاتف|جوال|فون|फ़?ोन|ফোন|điện/iu;
+/** A phone number at the end of a line, or null. "ISBN 0-306-40615-2" looks like one, so a number without a country code needs a word for it. */
+function callIn(line: string): { name: string; url: string } | null {
+  const [, words, number] = /^(.*?)[\s:：|–—-]*((?:\+|\(\+|\(?0|\(\d|(?=\d{3}[-. ]\d{3}[-. ]\d{4}$)\d)[\d\s()./–-]{5,}\d)$/u.exec(line) ?? [];
+  if (!number || !isPhone(number) || words.split(/\s+/).some(asAddress)) return null;
+  const name = words.trim();
+  if (name && !/^(?:\(?\+|00)/.test(number) && (!CALLS.test(name) || /fax/i.test(name))) return null;
+  return { name, url: number };
+}
+/** "Instagram: @name" names an account without its address. On Mastodon the name tells the server as well. */
+function handleIn(line: string): { name: string; url: string } | null {
+  const [, words, handle, server] = /^(.{1,30}?)[\s:：|=–—-]+@([\w][\w.-]{0,63})(?:@([\w-]+(?:\.[\w-]+)+))?$/u.exec(line) ?? [];
+  const platform = words && PLATFORMS.find((one) => one.placeholder.includes("yourname") && one.label.toLowerCase() === words.trim().toLowerCase());
+  if (!platform || (server && platform.id !== "mastodon")) return null;
+  return { name: platform.label, url: server ? `https://${server}/@${handle}` : platform.placeholder.replace("yourname", handle) };
+}
+
 /** The text as a table with one column of addresses, or null when it is none. */
 function table(text: string): { rows: string[][]; url: number; title: number; note: number } | null {
   // An address may hold a comma itself.
@@ -170,9 +206,9 @@ function table(text: string): { rows: string[][]; url: number; title: number; no
     const head = headed ? wide[0].map((cell) => cell.toLowerCase()) : [];
     const named = (pattern: RegExp) => head.findIndex((cell, column) => column !== url && pattern.test(cell));
     const filled = (column: number) => wide.filter((row) => row[column] && !asAddress(row[column])).length;
-    let title = named(/title|name|label|text|titre|nom|titel|titolo|título|nombre|nome/);
+    let title = named(/tit[eourl]|título|tytuł|başlık|name|label|text|nom|nazwa|назв|имя|наимен|عنوان|اسم|标题|名称|タイトル|名前|제목|이름/);
     if (title < 0) title = Array.from({ length: width }, (_, column) => column).filter((column) => column !== url && filled(column)).sort((a, b) => filled(b) - filled(a) || a - b)[0] ?? -1;
-    const note = named(/desc|note|sub|caption|detail/);
+    const note = named(/desc|not[ei]|sub|caption|detail|beschr|omschr|opis|опис|примеч|açıkl|وصف|说明|备注|説明|備考|설명|메모/);
     return { rows: headed ? wide.slice(1) : wide, url, title, note: note === title ? -1 : note };
   }
   return null;
@@ -209,10 +245,19 @@ export function readLinks(text: string, doc?: PageDoc): LinkList {
   };
 
   if (/<a\s[^>]*href/i.test(text)) {
-    for (const [line, a, b, c, inner] of text.matchAll(/<a\b[^>]*?\bhref\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))[^>]*>([\s\S]*?)<\/a>/gi)) {
+    const page = text.replace(/<!--[\s\S]*?-->|<(script|style|template)\b[\s\S]*?<\/\1\s*>/gi, " ");
+    // Folders of bookmarks and headings of a page. The last one before a link belongs to it, others have no links of their own.
+    const heads = [...page.matchAll(/<h([1-6])\b[^>]*>([\s\S]*?)<\/h\1\s*>/gi)].filter(([, , inner]) => !/<a\s[^>]*href/i.test(inner) && plain(inner));
+    let from = 0;
+    for (const found of page.matchAll(/<a\b[^>]*?\bhref\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))[^>]*>([\s\S]*?)<\/a>/gi)) {
+      const [line, a, b, c, inner] = found;
       const url = plain(a ?? b ?? c ?? "");
       // Jumps inside the copied page lead nowhere from here.
-      if (url && !url.startsWith("#")) add(url, plain(inner), "", plain(line) || url);
+      if (!url || url.startsWith("#")) continue;
+      const head = heads.filter(({ index }) => index >= from && index < found.index).at(-1);
+      from = found.index;
+      if (head) entries.push({ id: uid("l"), heading: Array.from(plain(head[2])).slice(0, 120).join("") });
+      add(url, plain(inner), "", plain(line) || url);
     }
     return { entries, skipped };
   }
@@ -235,12 +280,24 @@ export function readLinks(text: string, doc?: PageDoc): LinkList {
     waiting = "";
   };
   for (const raw of clean.split("\n")) {
-    const line = raw.replace(/^\s*(?:[-*+•▪◦–—]|#{1,6}|\d{1,3}[.)])\s+/, "").trim();
+    const line = raw
+      .replace(/^\s*(?:[-*+•▪◦–—]|#{1,6}|\d{1,3}[.)])\s+/, "")
+      // A picture in Markdown is no link.
+      .replace(/!\[[^\]]*\]\([^)]*\)/g, "")
+      .replace(/(\*\*|__|~~|`)(?=\S)(.+?)\1/g, "$2")
+      .trim();
     if (!line) continue;
-    const marked = [...line.matchAll(/\[([^\]]+)\]\(\s*<?([^\s)>]+)>?(?:\s+"[^"]*")?\s*\)/g)];
+    const marked = [...line.matchAll(/\[([^\]]*)\]\(\s*<?((?:[^\s()<>]|\([^\s()]*\))+)>?(?:\s+"[^"]*")?\s*\)/g)];
     if (marked.length) {
       settle();
       for (const [, title, url] of marked) add(url, title.replace(/[*_`]/g, ""), "", line);
+      continue;
+    }
+    const other = callIn(line) ?? handleIn(line);
+    if (other) {
+      if (other.name) settle();
+      add(other.url, other.name || waiting, "", line);
+      waiting = "";
       continue;
     }
     const words = line.split(/\s+/);
@@ -333,16 +390,43 @@ export interface PageLink {
   twin: string | null;
 }
 
+/** What somebody who calls or writes will find, but the one who typed the number cannot see. */
+function callHint(value: string): string {
+  const { numbers, extension, more } = readPhone(value);
+  const [number = ""] = numbers;
+  if (more) return t("Only the first number is dialled: {number}", { number });
+  if (extension) return t("The extension is not dialled. Visitors have to key it in themselves.");
+  // Emergency and service numbers are short, and the same for everybody in the country.
+  if (number.length > 6 && !number.startsWith("+")) return t("Without the country code this number only works in its own country. Write it like +1 555 123 4567.");
+  return "";
+}
+function contactHint({ kind, value }: ContactBlock): string {
+  if (kind === "phone" || kind === "sms") return callHint(value);
+  if (kind !== "whatsapp" || /^https?:/i.test(value.trim())) return "";
+  const { numbers, more } = readPhone(value);
+  if (more) return t("Only the first number is dialled: {number}", { number: numbers[0] });
+  return numbers[0]?.startsWith("+") ? "" : t("WhatsApp reads this number as {number}. Is that the right country code?", { number: `+${chatNumber(value)}` });
+}
+
 /** Every address on the page, in its order, with what the check found out about its form. Nothing is opened for this. */
 export function pageLinks(doc: PageDoc): PageLink[] {
   const list: PageLink[] = [];
   const first = new Map<string, string>();
-  const add = (blockId: string, label: string, url: string, problem: string, better: string | null = null) => {
+  const add = (blockId: string, label: string, url: string, problem: string, better: string | null = null, note = "") => {
     const key = problem ? "" : linkKey(url);
     const twin = key ? (first.get(key) ?? null) : null;
     if (key && twin === null) first.set(key, label);
-    const hint = !problem && /^http:/i.test(safeUrl(url)) ? t("This address starts with http, without the s. Many sites are not found there any more.") : "";
-    list.push({ blockId, label, url, problem, hint, better, twin });
+    const href = problem ? "" : safeUrl(url);
+    const hint =
+      note ||
+      (/^http:/i.test(href)
+        ? t("This address starts with http, without the s. Many sites are not found there any more.")
+        : /^https:\/\/(?:wa\.me\/|api\.whatsapp\.com\/send\/?\?(?:.*&)?phone=)(?:\+|%2B)?0/i.test(href)
+          ? t("WhatsApp needs the number with its country code, without a zero in front, like +1 555 123 4567.")
+          : /^(?:tel|sms):/.test(href)
+            ? callHint(url)
+            : "");
+    list.push({ blockId, label, url, problem, hint: problem ? "" : hint, better, twin });
   };
   const test = (blockId: string, label: string, url: string, needed = true) => {
     if (!url.trim()) {
@@ -361,8 +445,16 @@ export function pageLinks(doc: PageDoc): PageLink[] {
     else if (b.type === "video") add(b.id, b.title.trim() || t("Video"), b.url, parseVideo(b.url) ? "" : b.url.trim() ? t("Video: only YouTube and Vimeo links can be embedded.") : t("Video has no link."));
     else if (b.type === "contact") {
       const href = contactHref(b);
-      const problem = href ? "" : b.kind === "email" ? t("The email address is not valid.") : b.kind === "link" ? t("This link is not valid. Check for typos.") : t("Enter a valid number or user name.");
-      add(b.id, b.label.trim() || t("Contact"), href || b.value, problem);
+      const problem = href
+        ? ""
+        : b.kind === "email"
+          ? t("The email address is not valid.")
+          : b.kind === "link"
+            ? t("This link is not valid. Check for typos.")
+            : b.kind === "whatsapp" && readPhone(b.value).numbers.length
+              ? t("WhatsApp needs the number with its country code, without a zero in front, like +1 555 123 4567.")
+              : t("Enter a valid number or user name.");
+      add(b.id, b.label.trim() || t("Contact"), href || b.value, problem, null, contactHint(b));
     } else if (b.type === "vcard" && b.website.trim()) {
       const checked = checkUrl(b.website, { webOnly: true });
       add(b.id, b.label.trim() || t("Save contact"), b.website, checked.ok ? "" : checked.message, checked.ok ? null : suggestUrl(b.website));

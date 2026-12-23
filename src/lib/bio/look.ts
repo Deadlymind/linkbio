@@ -1,7 +1,8 @@
 /** What a theme means in colours: what lies behind the texts, and whether they can be read there. */
 import { contrast, fixContrast, lowest, mix, rgba } from "./color";
 import { patternSurfaces } from "./patterns";
-import type { Theme } from "./types";
+import { getArt, paints } from "./stickers";
+import type { PageDoc, Sticker, Theme } from "./types";
 
 /** How much of its colour a "soft" button shows. */
 export const SOFT = 0.18;
@@ -37,7 +38,7 @@ export function backgroundSamples(theme: Theme): string[] {
  * What lies directly under the buttons. A pattern would run through their labels, so there hollow
  * buttons are filled with its ground.
  */
-const underButtons = (theme: Theme): string[] => (theme.background.type === "pattern" ? [theme.background.color] : backgroundSamples(theme));
+export const underButtons = (theme: Theme): string[] => (theme.background.type === "pattern" ? [theme.background.color] : backgroundSamples(theme));
 
 /** The filling of the buttons, or null when the background shines through. */
 export function buttonFill(theme: Theme): string | null {
@@ -74,13 +75,31 @@ export function cardFill(theme: Theme): string {
   return lowest(text, [...once, ...twice]) >= READABLE ? rgba(colour, alpha) : rgba(dark ? "#000000" : "#ffffff", 0.4);
 }
 
-/** The quieter text colour, only as pale as it can be and still be read. */
-export function mutedText(theme: Theme): string {
-  const surfaces = backgroundSamples(theme);
+/** The quieter text colour, only as pale as it can be and still be read. `shapes` are colours that lie behind texts as well. */
+export function mutedText(theme: Theme, shapes: readonly string[] = []): string {
+  const surfaces = [...backgroundSamples(theme), ...shapes];
   const { text } = theme.colors;
   // A little more than needed: screens round what they mix.
   for (let percent = 74; percent < 100; percent += 4) if (surfaces.every((one) => contrast(mix(one, text, percent / 100), one) >= READABLE + 0.06)) return rgba(text, percent / 100);
   return text;
+}
+
+/** The drawings that lie behind texts: they are a part of what these stand on. */
+export const underTexts = (doc: Pick<PageDoc, "stickers" | "blocks">): Sticker[] =>
+  doc.stickers.filter((one) => {
+    if (!one.behind || !one.art || one.size < 80) return false;
+    // As large as this it reaches over to the parts above and below.
+    if (one.on === "profile" || one.size >= 200) return true;
+    const on = doc.blocks.find((block) => block.id === one.on);
+    return Boolean(on?.visible && (on.type === "header" || on.type === "text"));
+  });
+
+/** The colours a drawing shows on its whole body. A chessboard has two of them. */
+export function bodyColours(one: Pick<Sticker, "art" | "colour" | "second">): string[] {
+  const art = one.art ? getArt(one.art) : undefined;
+  if (!art) return [];
+  const colours = paints(art, one.colour, one.second);
+  return art.group === "shapes" && art.body.some(({ paint }) => paint === "2") ? [colours["1"], colours["2"]] : [colours["1"]];
 }
 
 /** A colour close to `fg` that can be read on every one of the surfaces, or null when no single colour can. */

@@ -98,8 +98,16 @@ describe("contact cards", () => {
     expect(text).not.toContain("URL");
     for (const line of text.split("\r\n")) expect(new TextEncoder().encode(line).length).toBeLessThanOrEqual(75);
   });
+  it("writes numbers and addresses the way they are dialled and written to", () => {
+    const text = buildVCard(card({ firstName: "Dara", phone: "+49 (0)30 123456, 0049 170 1234567", email: " mailto:dara@example.com ", note: "one\rtwo\r\nthree" }));
+    expect(text.split("\r\n").filter((line) => /^(TEL|EMAIL|NOTE)/.test(line))).toEqual(["TEL;TYPE=CELL:+4930123456", "TEL;TYPE=CELL:+491701234567", "EMAIL;TYPE=INTERNET:dara@example.com", "NOTE:one\\ntwo\\nthree"]);
+    // What cannot be used is left out. An empty line would show up as an empty number.
+    expect(buildVCard(card({ firstName: "Dara", phone: "on request", email: "ask me" }))).not.toMatch(/TEL|EMAIL/);
+  });
   it("finds a file name for every name", () => {
     expect(vcardFileName(card({ firstName: "Zoë", lastName: "O'Hara" }))).toBe("zoe-ohara.vcf");
+    expect(vcardFileName(card({ lastName: "Größe" }))).toBe("grosse.vcf");
+    expect(vcardFileName(card({ firstName: "Łukasz", lastName: "Øre" }))).toBe("lukasz-ore.vcf");
     expect(vcardFileName(card({ firstName: "明" }))).toBe("contact.vcf");
   });
 });

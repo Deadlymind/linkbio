@@ -30,6 +30,8 @@ const SHAPE_CORNERS: Record<ButtonShape, string> = { pill: "9px", rounded: "5px"
 function Remix({ desk, looks }: { desk: Desk; looks: Looks }) {
   const { locks, setLocks } = looks;
   const all = LOCKS.every(({ key }) => locks[key]);
+  /** Locked colours or a locked ground may be hard to read by themselves. Then Remix cannot promise it. */
+  const clear = !(locks.colours || locks.background) || (textContrast(desk.doc.theme).pass && buttonContrast(desk.doc.theme).pass);
   const strip = useRef<HTMLUListElement>(null);
   const worn = looks.looks.findIndex((look) => wears(desk.doc, look));
   // The look that the page wears is in sight, also when undo or a press in a long row brought it back.
@@ -48,7 +50,7 @@ function Remix({ desk, looks }: { desk: Desk; looks: Looks }) {
         <Dices size={26} aria-hidden="true" />
         Remix
       </button>
-      <p className="note">{all ? "Everything is locked. Unlock a part to get a new look." : "A new look at every press, and always one that can be read."}</p>
+      <p className="note">{all ? "Everything is locked. Unlock a part to get a new look." : clear ? "A new look at every press, and always one that can be read." : "A new look at every press. What you locked is hard to read, and stays like that."}</p>
       <fieldset className="locks">
         <legend className="legend">Keep as it is</legend>
         {LOCKS.map(({ key, name }) => (
@@ -64,7 +66,7 @@ function Remix({ desk, looks }: { desk: Desk; looks: Looks }) {
           {looks.looks.map((look, index) => {
             const on = index === worn;
             return (
-              <li key={`${look.theme.background.color}${look.theme.colors.accent}${look.theme.fonts.heading}${look.avatarShape}${look.theme.button.style}${look.theme.button.shape}${look.theme.background.type}`}>
+              <li key={`${look.theme.classic ?? ""}${look.theme.background.color}${look.theme.colors.accent}${look.theme.fonts.heading}${look.avatarShape}${look.theme.button.style}${look.theme.button.shape}${look.theme.background.type}`}>
                 <button type="button" aria-pressed={on} aria-label={t("Look {number}", { number: looks.looks.length - index })} title={t("Look {number}", { number: looks.looks.length - index })} onClick={on ? undefined : () => looks.put(look)}>
                   <Outfit theme={look.theme} />
                 </button>

@@ -7,10 +7,12 @@ import v1 from "./fixtures/page-v1.json";
 import { DEFAULT_CAMPAIGN } from "./campaign";
 import { reviewDoc } from "./checks";
 import { createBlock, createDoc } from "./defaults";
+import { dressAs, lookOf, wearLook } from "./edit";
 import { EXAMPLES, getExample } from "./examples";
 import { fontPath, FONTS, getFont, lettersFor } from "./fonts";
 import { requests } from "./measure";
 import { MAX_STICKERS, normalizeDoc, usedAssetIds } from "./normalize";
+import { remix } from "./remix";
 import { across, type RenderOptions, renderPage } from "./render";
 import { refreshStarter } from "./starter";
 import type { Block, PageDoc, Sticker } from "./types";
@@ -45,6 +47,22 @@ describe("a page from the first version", () => {
     expect(css).toContain("--corner:14px");
     expect(html).toContain("https://example.com/collections/autumn\"");
     expect(html).not.toContain("utm_");
+  });
+
+  it("keeps the small things of the old look until it gets another one", () => {
+    const page = normalizeDoc({ ...clone(v1), blocks: [...clone(v1).blocks, { type: "video", url: "https://youtu.be/aqz-KE-bpKQ" }, { type: "divider", style: "line" }, { type: "divider", style: "dots" }] });
+    expect(page.theme.classic).toBe(true);
+    const { css } = render(page);
+    // Taken from what the first version wrote into this page.
+    for (const rule of ["--line:rgba(67,32,15,0.16)", "--card:rgba(67,32,15,0.07)", "letter-spacing:-.01em", "line-height:1.2", "margin:4px 0 0", "font-size:.74em;color:var(--muted);text-transform:uppercase;letter-spacing:.06em", "font-size:1.7em", "linear-gradient(135deg,#6d2c12,#220d06)", "text-shadow:0 1px 8px rgba(0,0,0,.6)", ".dv--line{height:1px", ".dv--dots i{width:5px;height:5px"]) expect(css, rule).toContain(rule);
+    expect(normalizeDoc(clone(page)).theme.classic).toBe(true);
+    for (const next of [dressAs(page, "midnight"), wearLook(page, remix(5, lookOf(page)))]) {
+      expect(next.theme.classic).toBeUndefined();
+      expect(render(next).css).not.toContain("linear-gradient(135deg");
+    }
+    // Going back to a look from before brings all of it back.
+    expect(render(wearLook(dressAs(page, "midnight"), lookOf(page))).css).toBe(css);
+    expect(normalizeDoc(clone(createDoc())).theme.classic).toBeUndefined();
   });
 
   it("still leaves out what was hidden, and shows by date what has one", () => {
@@ -338,8 +356,24 @@ describe("reviewDoc", () => {
   const base = getExample("illustrator")!.build();
   const change = (over: Partial<PageDoc>): PageDoc => ({ ...base, ...over });
 
-  it("has nothing serious to say about the examples", () => {
-    for (const { id, build } of EXAMPLES) expect(reviewDoc(build()).filter((one) => one.level !== "info"), id).toEqual([]);
+  it("has one thing to say about the examples: their links are made up", () => {
+    for (const { id, build } of EXAMPLES) {
+      const serious = reviewDoc(build()).filter((one) => one.level !== "info");
+      expect(serious.map((one) => one.message.replace(/^\d+/, "N")), id).toEqual(["N links still have made-up addresses from an example."]);
+    }
+  });
+
+  it("knows a made-up address from a real one", () => {
+    const [first] = base.blocks as Extract<Block, { type: "link" }>[];
+    const isMadeUp = (url: string) => messages(change({ blocks: [{ ...first, url }] })).includes("1 link still has a made-up address");
+    for (const url of ["https://example.com", "www.example.org/shop", "hello@example.com", "https://instagram.com/example", "youtube.com/@example", "https://linkedin.com/in/example", "https://example.bandcamp.com"]) expect(isMadeUp(url), url).toBe(true);
+    for (const url of ["https://my-example.com", "https://en.wikipedia.org/wiki/Example", "https://dotmarigold.com/example/shop", "me@counterexample.com", "https://instagram.com/example.studio"]) expect(isMadeUp(url), url).toBe(false);
+  });
+
+  it("says when the contact card leaves something out", () => {
+    const card = { ...createBlock("vcard"), firstName: "Ada" } as Extract<Block, { type: "vcard" }>;
+    expect(messages(change({ blocks: [{ ...card, phone: "ask me", email: "ada(at)home" }] }))).toMatch(/phone number on the contact card is not valid[^]*email address on the contact card is not valid/);
+    expect(messages(change({ blocks: [{ ...card, phone: "+49 30 123456", email: "ada@home.org" }] }))).not.toMatch(/contact card/);
   });
 
   it("finds broken, missing and doubled links", () => {

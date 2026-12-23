@@ -124,7 +124,98 @@ export async function published(page: Page, html: string): Promise<{ visitor: Pa
   return { visitor, asked };
 }
 
-/** Puts a page into the storage the way the first version of the app did. */
+/** Opens a page from a backup file, as somebody does who brings one along. */
+export async function openBackup(page: Page, doc: { name: string }): Promise<void> {
+  await page.getByRole("button", { name: "Your pages" }).click();
+  const [files] = await Promise.all([page.waitForEvent("filechooser"), page.getByRole("button", { name: "Open a backup" }).click()]);
+  await files.setFiles({ name: "page.linkbio.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(doc)) });
+  await expect(page.getByRole("dialog")).toBeHidden();
+  await expect(page.getByRole("textbox", { name: "Page name" })).toHaveValue(doc.name);
+}
+
+/** The finished file of the page that is open. */
+export async function exported(page: Page): Promise<string> {
+  await page.getByRole("button", { name: "Export", exact: true }).click();
+  const html = await textOf(await downloaded(page, () => page.getByRole("button", { name: "Download index.html" }).click()));
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toBeHidden();
+  return html;
+}
+
+export interface Part {
+  name: string;
+  /** Left, top, width and height. */
+  box: number[];
+  style: Record<string, string>;
+}
+/** What the eye gets from every part of a page: its place and size, its colours, its type. `body` is the body of that page. */
+export const partsOf = (body: Locator): Promise<Part[]> =>
+  body.evaluate(async (inside: HTMLElement) => {
+    const document = inside.ownerDocument;
+    const view = document.defaultView;
+    const page = inside.querySelector(".page");
+    if (!view || !page) throw new Error("there is no page");
+    view.scrollTo(0, 0);
+    await document.fonts.ready;
+    // Pictures further down wait until somebody scrolls to them.
+    await Promise.all([...document.images].map((picture) => Object.assign(picture, { loading: "eager" }).decode().catch(() => undefined)));
+    const { left, top } = page.getBoundingClientRect();
+    const seen =
+      "color background-color background-image background-size background-position border-top-width border-top-style border-top-color border-top-left-radius border-bottom-right-radius box-shadow font-family font-size font-weight font-style letter-spacing line-height text-align text-transform text-shadow text-decoration-line opacity filter clip-path object-fit rotate transform".split(
+        " ",
+      );
+    return [...inside.querySelectorAll<HTMLElement>(".bg, .page, .page *")]
+      .filter((one) => one.getClientRects().length && !one.parentElement?.closest("svg"))
+      .map((one) => {
+        const box = one.getBoundingClientRect();
+        const style = view.getComputedStyle(one);
+        const words = one.childElementCount || one.dataset.u ? "" : (one.textContent ?? "").trim().slice(0, 24);
+        return {
+          name: `${one.tagName.toLowerCase()}.${[...one.classList].filter((name) => !name.startsWith("blk--")).join(".")} ${words}`.trim(),
+          box: [box.left - left, box.top - top, box.width, box.height],
+          // The preview has pictures under other addresses.
+          style: Object.fromEntries(seen.map((name) => [name, style.getPropertyValue(name).replace(/url\([^)]*\)/g, "url()")])),
+        };
+      });
+  });
+/** Where two looks at a page differ. */
+export function differences(one: Part[], other: Part[]): string[] {
+  const left = [...other];
+  const list = one.length === other.length ? [] : [`${one.length} parts and ${other.length}`];
+  for (const part of one) {
+    const at = left.findIndex(({ name }) => name === part.name);
+    const twin = left.splice(at, at < 0 ? 0 : 1)[0];
+    if (!twin) {
+      list.push(`${part.name} is missing`);
+      continue;
+    }
+    if (part.box.some((value, side) => Math.abs(value - twin.box[side]) > 0.6)) list.push(`${part.name} ${part.box.map(Math.round)} and ${twin.box.map(Math.round)}`);
+    for (const [name, value] of Object.entries(part.style)) if (value !== twin.style[name]) list.push(`${part.name} ${name}: ${value.slice(0, 80)} and ${twin.style[name].slice(0, 80)}`);
+  }
+  return [...list, ...left.map(({ name }) => `${name} is new`)].slice(0, 12);
+}
+
+/** Everything the classic design keeps, letter by letter. */
+export const classicStore = (page: Page): Promise<string> =>
+  page.evaluate(async () => {
+    const wait = <T>(request: IDBRequest<T>) =>
+      new Promise<T>((resolve, reject) => {
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => reject(request.error);
+      });
+    const all: Record<string, unknown> = {};
+    for (const key of Object.keys(localStorage).filter((one) => one.startsWith("linkbio:"))) all[key] = localStorage.getItem(key);
+    for (const { name, version } of await indexedDB.databases()) {
+      if (name !== "linkbio") continue;
+      const db = await wait(indexedDB.open(name));
+      all.version = version;
+      for (const table of db.objectStoreNames) all[table] = await wait(db.transaction(table).objectStore(table).getAll());
+      db.close();
+    }
+    return JSON.stringify(all);
+  });
+
+/** Puts a page into the storage the way the classic design does. */
 export async function storeOld(page: Page, doc: { id: string; name: string; updatedAt: number }): Promise<void> {
   await page.goto("/robots.txt");
   await page.evaluate(async (old) => {

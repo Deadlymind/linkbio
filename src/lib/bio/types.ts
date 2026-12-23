@@ -2,8 +2,8 @@
 import type { PatternKind } from "./patterns";
 
 /**
- * Version 1 had no stickers, patterns, name size or campaign tags. normalizeDoc opens it as it is
- * and fills in values that leave the page looking the same.
+ * Version 1 is what the classic design writes. It has no stickers, patterns, name size or campaign tags.
+ * normalizeDoc opens it as it is and fills in values that leave the page looking the same.
  */
 export const DOC_VERSION = 2;
 
@@ -249,6 +249,8 @@ export interface Theme {
   fonts: { heading: string; body: string; size: "sm" | "md" | "lg"; scale: number };
   spacing: { gap: number; width: number; padding: number };
   animation: { entrance: "none" | "fade" | "rise" | "pop"; hover: "none" | "lift" | "grow" | "tilt" };
+  /** The page comes from the classic design and keeps its small sizes and quiet cards until it gets another look. */
+  classic?: true;
 }
 
 /** Tags on web links that tell the statistics of the linked site where a visitor came from. */

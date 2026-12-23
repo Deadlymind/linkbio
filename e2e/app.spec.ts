@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Locator, type Page, test } from "@playwright/test";
 import { unzipSync } from "fflate";
-import { buttons, bytesOf, carry, downloaded, fresh, HOME, inside, kept, middle, now, openDesk, pngSize, published, redo, row, scanned, spot, storeOld, stuck, textOf, undo } from "./bio";
+import { buttons, bytesOf, carry, classicStore, downloaded, fresh, HOME, inside, kept, middle, now, openDesk, pngSize, published, redo, row, scanned, spot, storeOld, stuck, textOf, undo } from "./bio";
 import { png, type Sample } from "./samples";
 import { covered, overflow, settle, shoot, sizes, watch } from "./site";
 
@@ -251,6 +251,105 @@ test.describe("on a phone, with a finger", () => {
   });
 });
 
+test.describe("on a phone, with a finger that scrolls", () => {
+  test.use({ viewport: sizes.phone, hasTouch: true, isMobile: true });
+
+  type Place = { x: number; y: number };
+  /** The page goes up by so many pixels, as when somebody scrolls. */
+  const swipe = async (page: Page, { x, y }: Place, up: number) => {
+    const finger = await page.context().newCDPSession(page);
+    await finger.send("Input.synthesizeScrollGesture", { x: Math.round(x), y: Math.round(y), yDistance: -up, gestureSourceType: "touch", speed: 900 });
+  };
+  const drag = async (page: Page, from: Place, to: Place) => {
+    const finger = await page.context().newCDPSession(page);
+    await finger.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [from] });
+    for (let step = 1; step <= 10; step++) await finger.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: from.x + ((to.x - from.x) * step) / 10, y: from.y + ((to.y - from.y) * step) / 10 }] });
+    await finger.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  };
+  /** Where the stickers are kept on the page, which scrolling must not change. */
+  const places = (page: Page, title: string) => inside(page, title).locator("[data-st]").evaluateAll((all) => all.map((one) => one.getAttribute("style")));
+  /** A sticker with nothing else lying over it, in the middle of the screen if possible. */
+  const handy = async (page: Page, title: string) => {
+    const all = (await stuck(page, title)).filter(({ behind }) => !behind);
+    const free = await page.evaluate((list) => list.map(({ x, y }) => y > 90 && y < innerHeight - 60 && Boolean(document.elementFromPoint(x, y)?.closest(".stage"))), all);
+    const [first] = all.filter((_, at) => free[at]).sort((a, b) => Math.abs(a.y - 420) - Math.abs(b.y - 420));
+    if (!first) throw new Error("no sticker in sight");
+    return first;
+  };
+  const picked = (page: Page, id: string) => page.locator(`.held.is-picked[data-over="${id}"]`);
+
+  for (const [where, address, title] of [["the home page", "/", HOME], ["the page in the workspace", "/builder/", "Your page"]] as const)
+    test(`a finger that comes down on a sticker scrolls ${where}, a tap picks the sticker, and then it can be carried`, async ({ page }) => {
+      if (address === "/") await page.goto(address);
+      else await openDesk(page, address);
+      await settle(page);
+      const scrolled = () => (address === "/" ? page.evaluate(() => scrollY) : inside(page, title).locator("body").evaluate((body) => body.ownerDocument.defaultView?.scrollY ?? 0));
+      const scroll = (to: number) => (address === "/" ? page.evaluate((y) => scrollTo(0, y), to) : inside(page, title).locator("body").evaluate((body, y) => body.ownerDocument.defaultView?.scrollTo(0, y), to));
+      if (address === "/") await page.locator(".stage").evaluate((stage) => scrollTo(0, stage.getBoundingClientRect().top + scrollY - 90));
+      await page.waitForTimeout(300);
+      const before = await places(page, title);
+      const [start, one] = [await scrolled(), await handy(page, title)];
+      await swipe(page, one, 200);
+      await expect.poll(scrolled).toBeGreaterThan(start + 100);
+      expect(await places(page, title)).toEqual(before);
+      await expect(page.locator(".held.is-picked")).toHaveCount(0);
+
+      await scroll(start);
+      await expect.poll(scrolled).toBe(start);
+      await page.touchscreen.tap(one.x, one.y);
+      await expect(picked(page, one.id)).toBeVisible();
+      const from = await now(page, one.id, title);
+      const to = { x: from.x < 195 ? from.x + 60 : from.x - 60, y: from.y - 50 };
+      await drag(page, from, to);
+      await expect
+        .poll(async () => {
+          const there = await now(page, one.id, title);
+          return Math.hypot(there.x - to.x, there.y - to.y);
+        })
+        .toBeLessThan(8);
+      expect(await scrolled()).toBe(start);
+      if (address === "/") await page.getByRole("group", { name: "The picked sticker" }).getByRole("button", { name: "Done" }).tap();
+      await undo(page).tap();
+      await expect.poll(() => places(page, title)).toEqual(before);
+    });
+
+  test("a sticker that is only tapped lands where it covers no words", async ({ page }) => {
+    const hidden: string[] = [];
+    for (const [address, title] of [["/", HOME], ["/builder/?example=shop", "Your page"]] as const) {
+      if (address === "/") await page.goto(address);
+      else await openDesk(page, address);
+      await settle(page);
+      if (address !== "/") await page.getByRole("tab", { name: "Stickers" }).tap();
+      for (const name of ["Cat", "Cherries", "Mug"]) {
+        const before = await stuck(page, title);
+        await page.getByRole("button", { name, exact: true }).first().tap();
+        const { id } = await fresh(page, before, title);
+        const words = await inside(page, title)
+          .locator(`[data-st="${id}"]`)
+          .evaluate((sticker) => {
+            const box = sticker.getBoundingClientRect();
+            const walk = sticker.ownerDocument.createTreeWalker(sticker.ownerDocument.body, NodeFilter.SHOW_TEXT);
+            const range = sticker.ownerDocument.createRange();
+            const under: string[] = [];
+            while (walk.nextNode()) {
+              if (!walk.currentNode.textContent?.trim() || walk.currentNode.parentElement?.closest("[data-st]")) continue;
+              range.selectNodeContents(walk.currentNode);
+              for (const line of range.getClientRects()) {
+                const [wide, high] = [Math.min(box.right, line.right) - Math.max(box.left, line.left), Math.min(box.bottom, line.bottom) - Math.max(box.top, line.top)];
+                // The corners of a sticker are empty.
+                if (wide > 0 && high > 0 && (wide * high) / (box.width * box.height) > 0.06) under.push(`${walk.currentNode.textContent.trim().slice(0, 30)} ${Math.round((wide * high * 100) / (box.width * box.height))}%`);
+              }
+            }
+            return under;
+          });
+        hidden.push(...words.map((one) => `${title}, ${name}: ${one}`));
+      }
+      await shoot(page, `linkbio-tapped-${address === "/" ? "home" : "desk"}`);
+    }
+    expect(hidden).toEqual([]);
+  });
+});
+
 test.describe("the workspace", () => {
   test("opens dressed, takes an edit back and forth, and exports what is on the phone", async ({ page }) => {
     const problems = watch(page);
@@ -273,7 +372,8 @@ test.describe("the workspace", () => {
     await expect.poll(async () => (await buttons(page)).includes("Prints and postcards")).toBe(false);
     await page.keyboard.press("ControlOrMeta+s");
     const taking = page.getByRole("dialog", { name: "Take your page with you" });
-    await expect(taking.getByText("Everything checks out.")).toBeVisible();
+    // Its addresses are still those of the example, and that is all there is to say about it.
+    await expect(taking.locator(".export-do > .issues > li")).toHaveText([/^6 links still have made-up addresses from an example\./]);
     await expect(taking.locator(".care-label")).toContainText("KB");
     await settle(page, 400);
     await shoot(page, "linkbio-export");
@@ -350,11 +450,12 @@ test.describe("the workspace", () => {
     await expect(page.locator(".desk[data-ready]")).toBeVisible();
     await expect.poll(async () => (await buttons(page))[0]).toBe("Shop the autumn collection today, all of it");
     // The copy that helped is not needed any more.
-    expect(await page.evaluate(() => Object.keys(localStorage).filter((key) => key.startsWith("linkbio:doc:")))).toEqual([]);
+    expect(await page.evaluate(() => Object.keys(localStorage).filter((key) => key.startsWith("linkbio-new:doc:")))).toEqual([]);
   });
 
   test("a page of the first version opens with everything on it", async ({ page }) => {
     await storeOld(page, old);
+    const there = await classicStore(page);
     const problems = watch(page);
     await openDesk(page);
     await expect(inside(page).locator("h1")).toHaveText("Kiln & Clay");
@@ -368,18 +469,20 @@ test.describe("the workspace", () => {
     }));
     expect(html).toContain("Shop the autumn collection");
     expect(html).not.toContain("Secret stock list");
+    // The classic design keeps its own.
+    expect(await classicStore(page)).toBe(there);
     expect(problems).toEqual([]);
   });
 
   test("a page from the small storage moves to the others", async ({ page }) => {
     await page.goto("/robots.txt");
     await page.evaluate((page) => {
-      localStorage.setItem(`linkbio:doc:${page.id}`, JSON.stringify(page));
-      localStorage.setItem("linkbio:current", page.id);
-    }, old);
+      localStorage.setItem(`linkbio-new:doc:${page.id}`, JSON.stringify(page));
+      localStorage.setItem("linkbio-new:current", page.id);
+    }, { ...old, version: 2 });
     await openDesk(page);
     await expect(inside(page).locator("h1")).toHaveText("Kiln & Clay");
-    expect(await page.evaluate(() => Object.keys(localStorage).filter((key) => key.startsWith("linkbio:doc:")))).toEqual([]);
+    expect(await page.evaluate(() => Object.keys(localStorage).filter((key) => key.startsWith("linkbio-new:doc:")))).toEqual([]);
     await page.reload();
     await expect(inside(page).locator("h1")).toHaveText("Kiln & Clay");
   });
@@ -458,14 +561,16 @@ test.describe("the workspace", () => {
   test("Remix leaves alone what is locked and keeps the earlier looks", async ({ page }) => {
     await openDesk(page);
     const root = (what: string) => inside(page).locator("body").evaluate((body, name) => getComputedStyle(body).getPropertyValue(name).trim(), what);
-    const [colour, type] = [await root("--accent"), await root("font-family")];
+    const button = () => inside(page).locator(".btn__label").first().evaluate((one) => getComputedStyle(one).color);
+    const colours = async () => [await root("--accent"), await root("--text"), await button()].join();
+    const [colour, type] = [await colours(), await root("font-family")];
     await page.getByText("Colours", { exact: true }).first().click();
     const remix = page.getByRole("button", { name: "Remix", exact: true });
     const types = new Set([type]);
     for (let press = 0; press < 5; press++) {
       await remix.click();
       await page.waitForTimeout(120);
-      expect(await root("--accent")).toBe(colour);
+      expect(await colours()).toBe(colour);
       types.add(await root("font-family"));
     }
     expect(types.size).toBeGreaterThan(1);

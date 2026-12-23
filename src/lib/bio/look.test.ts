@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { buttonContrast, repaired, textContrast } from "./checks";
-import { contrast, fixContrast, lowest, mix, readableOn } from "./color";
+import { contrast, fixContrast, lowest, mix, readableOn, toRgb } from "./color";
 import { backgroundSamples, buttonFill, buttonSurfaces, cardFill, mutedText, readableAlternative } from "./look";
 import { fromLch, toLch } from "./oklch";
 import { PATTERNS, patternCss, patternPicture, patternSurfaces } from "./patterns";
-import { type Look, remix, surprise } from "./remix";
+import { type Locks, type Look, remix, surprise } from "./remix";
 import { STICKERS, stickerSvg, wordSize, wordWidth } from "./stickers";
 import { cloneTheme, DEFAULT_THEME, sameLook, THEMES, wear } from "./themes";
 import type { Theme } from "./types";
@@ -82,6 +82,60 @@ describe("remix", () => {
       const colours = remix(seed, mine, { colours: true }).theme;
       expect(colours.colors.accent).toBe(mine.theme.colors.accent);
       expect(worst(colours)).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+
+  it("keeps a locked part to the letter, on every theme", () => {
+    for (const { theme } of THEMES) {
+      const mine: Look = { theme: cloneTheme(theme), avatarShape: "arch" };
+      for (let seed = 0; seed < 80; seed++) {
+        expect(remix(seed, mine, { colours: true }).theme.colors).toEqual(theme.colors);
+        expect(remix(seed, mine, { background: true }).theme.background).toEqual(theme.background);
+        const two = remix(seed, mine, { colours: true, shapes: true });
+        expect([two.theme.colors, two.theme.button, two.theme.spacing.gap, two.avatarShape]).toEqual([theme.colors, theme.button, theme.spacing.gap, "arch"]);
+        const three = remix(seed, mine, { colours: true, background: true, type: true }).theme;
+        expect([three.colors, three.background, three.fonts]).toEqual([theme.colors, theme.background, theme.fonts]);
+      }
+    }
+  });
+
+  it("leaves a locked photo with its veil alone", () => {
+    const theme = cloneTheme(THEMES[2].theme);
+    theme.background = { ...theme.background, type: "image", imageId: "photo", overlay: "#301020", overlayOpacity: 45, blur: 6 };
+    for (let seed = 0; seed < 200; seed++) expect(remix(seed, { theme, avatarShape: "circle" }, { background: true }).theme.background).toEqual(theme.background);
+  });
+
+  it("gives buttons that can be seen and read, with every lock", () => {
+    const far = (a: string, b: string) => Math.hypot(...toRgb(a).map((one, at) => one - toRgb(b)[at]));
+    /** Everything a button can lie on. Between the squares of a pattern it lies on the ground. */
+    const grounds = (theme: Theme) => (theme.background.type === "pattern" ? [theme.background.color] : backgroundSamples(theme));
+    const seen = ({ button, colors, ...theme }: Theme) => {
+      const under = grounds({ button, colors, ...theme });
+      if (button.style === "outline" || button.style === "soft") return lowest(colors.buttonBg, under) >= 1.5;
+      const edge = button.style === "shadow" ? colors.shadow : button.style === "sticker" ? "#ffffff" : colors.buttonBg;
+      return under.every((one) => far(colors.buttonBg, one) > 24 || far(edge, one) > 24);
+    };
+    const sets: Locks[] = [{}, { colours: true }, { background: true }, { type: true }, { shapes: true }, { colours: true, background: true }, { colours: true, shapes: true }, { background: true, shapes: true }];
+    for (const { name, theme } of THEMES) {
+      const mine: Look = { theme: cloneTheme(theme), avatarShape: "circle" };
+      expect(seen(theme), name).toBe(true);
+      for (const locks of sets) for (let seed = 0; seed < 60; seed++) {
+        const next = remix(seed, mine, locks).theme;
+        if (!seen(next) || worst(next) < 4.5) throw new Error(`${name}, seed ${seed}, ${JSON.stringify(locks)}: ${JSON.stringify(texts(next))} ${JSON.stringify(next)}`);
+      }
+    }
+  });
+
+  it("changes something at every press as long as one part is free", () => {
+    const keys = ["type", "colours", "shapes", "background"] as const;
+    for (const free of keys) {
+      const locks = Object.fromEntries(keys.map((key) => [key, key !== free]));
+      let look: Look = { theme: cloneTheme(THEMES[1].theme), avatarShape: "circle" };
+      for (let seed = 1; seed < 60; seed++) {
+        const next = surprise(seed * 31, look, locks);
+        expect(sameLook(next.theme, look.theme) && next.avatarShape === look.avatarShape, `${free} ${seed}`).toBe(false);
+        look = next;
+      }
     }
   });
 
@@ -174,5 +228,10 @@ describe("patterns and stickers", () => {
     const burst = STICKERS.find((art) => art.id === "burst")!;
     for (const text of ["I", "New", "Ausverkauft", "WWWWWWWWWWWWWWWW", "新しいステッカーです"]) expect(wordSize(burst, text) * wordWidth(text)).toBeLessThanOrEqual(burst.word!.width + 1);
     expect(stickerSvg(burst, { text: "<b>&" })).toContain("&lt;b&gt;&amp;");
+    // Some typefaces are a quarter wider than others.
+    const banner = STICKERS.find((art) => art.id === "banner")!;
+    expect(wordSize(banner, "This week", 1.25) * wordWidth("This week") * 1.25).toBeLessThanOrEqual(banner.word!.width + 1);
+    expect(stickerSvg(banner, { text: "This week", wide: 1.25 })).toContain(`font-size="${wordSize(banner, "This week", 1.25)}"`);
+    expect(wordSize(banner, "This week", 0.7)).toBe(wordSize(banner, "This week"));
   });
 });

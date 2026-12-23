@@ -34,6 +34,15 @@ describe("QR codes", () => {
     }
   });
 
+  it("takes a lower correction when a long address needs the room", () => {
+    // 2010 letters: more than the 1273 that fit with the highest correction, fewer than the 2953 of the lowest.
+    const long = `https://a.co/${"x".repeat(1997)}`;
+    const code = makeQr(long, { fg: "#111111", bg: "#ffffff", level: "H", dots: "square" });
+    expect(code).not.toBeNull();
+    expect(code?.level).toBe("M");
+    expect(readBack(code?.svg ?? "", 4)).toBe(long);
+  });
+
   it("keeps letters outside of ASCII, and says when a text is too long", () => {
     const look: QrOptions = { fg: "#111111", bg: "#ffffff", level: "M", dots: "square" };
     expect(readBack(makeQr("Łucja Żółw 🍋", look)?.svg ?? "", 8)).toBe("Łucja Żółw 🍋");

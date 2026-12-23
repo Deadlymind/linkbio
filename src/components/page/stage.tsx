@@ -54,6 +54,26 @@ export const stickerName = (one: Pick<Sticker, "art" | "text">): string => {
   return art.word ? t("{name} with “{word}”", { name: t(art.name), word: one.text.trim() || art.word.text }) : t(art.name);
 };
 
+/** Lines of text, pictures and icons, in the page's own pixels. A sticker that arrives by itself stays off them. */
+function signsOf(document: Document): Box[] {
+  const left = document.defaultView?.scrollX ?? 0;
+  const top = document.defaultView?.scrollY ?? 0;
+  const range = document.createRange();
+  const texts = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  const boxes: DOMRect[] = [];
+  while (texts.nextNode()) {
+    if (!texts.currentNode.textContent?.trim() || texts.currentNode.parentElement?.closest("[data-st],style,script")) continue;
+    range.selectNodeContents(texts.currentNode);
+    boxes.push(...range.getClientRects());
+  }
+  for (const one of document.querySelectorAll("img,svg")) if (!one.closest("[data-st]")) boxes.push(one.getBoundingClientRect());
+  return boxes.map((box) => ({ left: box.left + left, top: box.top + top, width: box.width, height: box.height }));
+}
+
+/** How much of a square around a point is covered by these boxes, from 0 to 1 and above where they lie on each other. */
+const covered = (boxes: Box[], x: number, y: number, half: number): number =>
+  boxes.reduce((sum, box) => sum + Math.max(0, Math.min(x + half, box.left + box.width) - Math.max(x - half, box.left)) * Math.max(0, Math.min(y + half, box.top + box.height) - Math.max(y - half, box.top)), 0) / (4 * half * half);
+
 /** The page in its frame, and above it handles for the stickers. Its size comes from the CSS around it: --w, --h and --scale. */
 export function Stage({ ref, doc, addresses, title, selected = null, onSelect, picked = null, onPick, onSticker, onRemove }: Props) {
   useLocale();
@@ -139,34 +159,52 @@ export function Stage({ ref, doc, addresses, title, selected = null, onSelect, p
     arrange();
   }, [page, selected, opened, inside, arrange]);
 
+  /**
+   * The sticker at a point of the frame, the one on top first. One behind the texts counts only where nothing else is.
+   * A finger may miss a small sticker by a little.
+   */
+  const stickerAt = useCallback(
+    (x: number, y: number, finger: boolean, behind = false): string | null => {
+      const document = inside();
+      const element = frame.current;
+      if (!document || !element) return null;
+      const around = finger ? 22 / (element.getBoundingClientRect().width / element.clientWidth || 1) : 0;
+      const sizes = new Map(latest.current.doc.stickers.map((one) => [one.id, one]));
+      const near = [...document.querySelectorAll("[data-st]")].flatMap((element) => {
+        const one = sizes.get(element.getAttribute("data-st") ?? "");
+        if (!one) return [];
+        const box = element.getBoundingClientRect();
+        return [{ id: one.id, back: one.behind, reach: one.size * 0.46, far: Math.hypot(x - box.left - box.width / 2, y - box.top - box.height / 2) }];
+      });
+      const front = behind ? [] : near.filter((one) => !one.back);
+      const found = front.findLast(({ far, reach }) => far < reach) ?? front.filter(({ far }) => far < around).sort((a, b) => a.far - b.far)[0];
+      if (found) return found.id;
+      const hit = document.elementFromPoint(x, y);
+      if (!hit || hit.closest(CONTENT)) return null;
+      return near.findLast(({ back, far, reach }) => back && far < reach)?.id ?? null;
+    },
+    [inside],
+  );
+
   useEffect(() => {
     const document = inside();
     const view = document?.defaultView;
     if (!document || !view || !opened) return;
-    /** The sticker behind the texts at a point of the frame, when nothing else is there. */
-    const behindAt = (x: number, y: number): string | null => {
-      const hit = document.elementFromPoint(x, y);
-      if (!hit || hit.closest(CONTENT)) return null;
-      const found = latest.current.doc.stickers.filter((one) => one.behind).findLast((one) => {
-        const sticker = stickerOf(document, one.id)?.getBoundingClientRect();
-        return sticker && Math.hypot(x - sticker.left - sticker.width / 2, y - sticker.top - sticker.height / 2) < one.size * 0.46;
-      });
-      return found?.id ?? null;
-    };
     const click = (event: MouseEvent) => {
       const target = event.target as Element;
       // Links work in the finished page. Here a press means the block.
       if (target.closest("a")) event.preventDefault();
-      const behind = latest.current.onPick ? behindAt(event.clientX, event.clientY) : null;
-      if (behind) {
-        latest.current.onPick?.(behind);
+      // With a mouse a sticker in front takes the press itself, before it gets here.
+      const sticker = latest.current.onPick ? stickerAt(event.clientX, event.clientY, (event as PointerEvent).pointerType === "touch") : null;
+      if (sticker) {
+        latest.current.onPick?.(sticker);
         return;
       }
       latest.current.onPick?.(null);
       latest.current.onSelect?.(target.closest("[data-id]")?.getAttribute("data-id") ?? null);
     };
     const move = (event: PointerEvent) => {
-      if (latest.current.onPick && event.pointerType === "mouse") setHot(behindAt(event.clientX, event.clientY));
+      if (latest.current.onPick && event.pointerType === "mouse") setHot(stickerAt(event.clientX, event.clientY, false, true));
     };
     // The frame has a keyboard of its own. The app's keys should work there too.
     const key = (event: KeyboardEvent) => {
@@ -199,7 +237,7 @@ export function Stage({ ref, doc, addresses, title, selected = null, onSelect, p
       view.removeEventListener("resize", again);
       clearInterval(clock);
     };
-  }, [opened, inside]);
+  }, [opened, inside, stickerAt]);
 
   /** A point of the window in the pixels of the page. */
   const point = useCallback(
@@ -243,15 +281,17 @@ export function Stage({ ref, doc, addresses, title, selected = null, onSelect, p
       middle: (nth) => {
         const view = seen();
         if (!view) return null;
-        // Down both sides, where a sticker covers little, and not on top of one that is there.
+        // Down both sides, where a sticker covers little: no text if that is possible, and none of the stickers that are there.
         const there = [...given.current, ...[...view.document.querySelectorAll("[data-st]")].map(boxOf).map((box) => ({ x: box.left + box.width / 2, y: box.top + box.height / 2 }))];
+        const signs = signsOf(view.document);
         const sides = nth % 2 ? [46, view.width - 46] : [view.width - 46, 46];
-        let best = { x: sides[0], y: view.top + view.height / 2, room: -1 };
-        for (const down of [0.42, 0.57, 0.27, 0.72, 0.14, 0.86]) {
+        let best = { x: sides[0], y: view.top + view.height / 2, cost: Infinity };
+        for (let down = 0.1; down < 0.91; down += 0.04) {
           for (const x of sides) {
             const y = view.top + view.height * down;
             const room = Math.min(104, ...there.map((one) => Math.hypot(one.x - x, one.y - y)));
-            if (room > best.room) best = { x, y, room };
+            const cost = covered(signs, x, y, 42) * 4 + (1 - room / 104) * 3 + Math.abs(down - 0.42) / 2;
+            if (cost < best.cost) best = { x, y, cost };
           }
         }
         given.current.push(best);
@@ -287,7 +327,8 @@ export function Stage({ ref, doc, addresses, title, selected = null, onSelect, p
   );
 
   const take = (event: Pointed<HTMLButtonElement>, one: Sticker) => {
-    if (event.button !== 0) return;
+    // A finger on a sticker may want to scroll. A tap picks the sticker, and then a finger can carry it.
+    if (event.button !== 0 || (event.pointerType !== "mouse" && picked !== one.id)) return;
     const at = point(event.clientX, event.clientY);
     const sticker = at && stickerOf(at.document, one.id);
     if (!at || !sticker) return;
@@ -406,12 +447,18 @@ export function Stage({ ref, doc, addresses, title, selected = null, onSelect, p
     <div
       className={`stage ${mark.over ? "is-over" : ""}`}
       data-preview=""
-      onPointerDown={({ target, clientX: x, clientY: y }) => {
-        beside.current = (target as Element).closest(".held") ? null : { x, y };
+      onPointerDown={({ target, pointerType, clientX: x, clientY: y }) => {
+        const handle = (target as Element).closest(".held");
+        beside.current = handle && (pointerType === "mouse" || handle.classList.contains("is-picked")) ? null : { x, y };
       }}
-      onPointerUp={({ clientX, clientY }) => {
+      onPointerUp={({ pointerType, clientX, clientY }) => {
         // On a phone the page on the home page takes no presses itself, so that a finger can scroll past it.
-        if (beside.current && Math.hypot(clientX - beside.current.x, clientY - beside.current.y) < 10) onPick?.(null);
+        const at = beside.current && Math.hypot(clientX - beside.current.x, clientY - beside.current.y) < 10 ? point(clientX, clientY) : null;
+        const view = at?.document.defaultView;
+        if (at) onPick?.(stickerAt(at.x - (view?.scrollX ?? 0), at.y - (view?.scrollY ?? 0), pointerType === "touch"));
+        beside.current = null;
+      }}
+      onPointerCancel={() => {
         beside.current = null;
       }}
     >
@@ -434,7 +481,12 @@ export function Stage({ ref, doc, addresses, title, selected = null, onSelect, p
                   onPointerDown={(event) => take(event, one)}
                   onPointerMove={drag}
                   onPointerUp={drop}
-                  onPointerCancel={drop}
+                  onPointerCancel={() => {
+                    // The browser took the finger away and says no place. The sticker stays where it was seen last.
+                    grab.current = null;
+                  }}
+                  // Without a pointer, from the software of somebody who does not see the page.
+                  onClick={() => onPick?.(one.id)}
                   onKeyDown={(event) => press(event, one)}
                   onFocus={(event) => {
                     onPick?.(one.id);

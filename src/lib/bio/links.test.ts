@@ -47,6 +47,37 @@ describe("readLinks", () => {
     expect(read("My shop, https://example.com/shop")).toEqual(["My shop = https://example.com/shop"]);
   });
 
+  it("leaves a bracket that belongs to the address where it is", () => {
+    expect(read("https://en.wikipedia.org/wiki/Foo_(bar)")).toEqual(["Foo (bar) = https://en.wikipedia.org/wiki/Foo_(bar)"]);
+    expect(read("Foo (https://en.wikipedia.org/wiki/Foo_(bar)).")).toEqual(["Foo = https://en.wikipedia.org/wiki/Foo_(bar)"]);
+    expect(read("[Foo](https://en.wikipedia.org/wiki/Foo_(bar)) and [x](https://example.com/a)")).toEqual(["Foo = https://en.wikipedia.org/wiki/Foo_(bar)", "x = https://example.com/a"]);
+    expect(read("My shop (see https://example.com/shop).")).toEqual(["My shop (see = https://example.com/shop"]);
+  });
+
+  it("reads bookmarks with their folders and letters, and not what is commented out", () => {
+    const file = `<!DOCTYPE NETSCAPE-Bookmark-file-1><TITLE>Bookmarks</TITLE><H1>Bookmarks</H1><DL><p><DT><H3 ADD_DATE="1">Bar</H3><DL><p><DT><H3>Recipes &amp; caf&eacute;s</H3><DL><p><DT><A HREF="https://example.com/a">Cr&egrave;me br&ucirc;l&eacute;e &ndash; &ldquo;the best&rdquo;</A><!-- <DT><A HREF="https://example.com/old">Old</A> --></DL><DT><H3>Empty</H3><DL></DL></DL>`;
+    expect(read(file)).toEqual(["# Recipes & cafés", "Crème brûlée – “the best” = https://example.com/a"]);
+    expect(read('<h2><a href="https://example.com/b">Blog</a></h2>')).toEqual(["Blog = https://example.com/b"]);
+  });
+
+  it("reads phone numbers and names on a network", () => {
+    expect(read("Phone: +49 (0)30 123456\nMy studio 0049 170 1234567\nTel. 030 123456")).toEqual(["Phone = +49 (0)30 123456", "My studio = 0049 170 1234567", "Tel. = 030 123456"]);
+    expect(read("Instagram: @dot.draws\nTikTok @dot\nMastodon: @dot@example.social")).toEqual(["Instagram = https://instagram.com/dot.draws", "TikTok = https://tiktok.com/@dot", "Mastodon = https://example.social/@dot"]);
+    expect(read("0170 1234567\nCall (555) 123-4567\nMobile: 555-123-4567")).toEqual(["Phone = 0170 1234567", "Call = (555) 123-4567", "Mobile = 555-123-4567"]);
+    expect(read("Call us https://example.com/call +49 30 123456")).toEqual(["Call us +49 30 123456 = https://example.com/call"]);
+    // Opening hours, book numbers, years and dates are no numbers to call.
+    for (const line of ["Mon-Fri 09.00 - 17.00", "ISBN 0-306-40615-2", "Fax: 030 123456", "Since 01.02.2020"]) expect(readLinks(line).entries, line).toEqual([]);
+    expect(read("2019 - 2024\nShop https://example.com/shop")).toEqual(["# 2019 - 2024", "Shop = https://example.com/shop"]);
+  });
+
+  it("takes the marks of a text editor off a name, and leaves pictures out", () => {
+    expect(read("- **Blog**: https://example.com/blog\n__Shop__ https://example.com/shop\n![logo](https://example.com/logo.png) [Home](https://example.com)")).toEqual(["Blog = https://example.com/blog", "Shop = https://example.com/shop", "Home = https://example.com"]);
+  });
+
+  it("finds the note in a table in other languages", () => {
+    for (const head of ["Name;Link;Notiz", "Titel;Adresse;Beschreibung", "Nome;Endereço;Descrição", "Название;Адрес;Описание"]) expect(readLinks(`${head}\nShop;https://example.com/s;Von Hand gemacht`).entries[0], head).toMatchObject({ title: "Shop", note: "Von Hand gemacht" });
+  });
+
   it("does not take a comma in an address for a table", () => {
     expect(read("https://example.com/map/52.1,4.3")).toEqual(["example.com = https://example.com/map/52.1,4.3"]);
     expect(read("https://example.com/a, https://example.com/b https://example.com/c")).toHaveLength(3);
@@ -138,6 +169,21 @@ describe("addresses", () => {
     expect(titleFor("https://example.com/p/9f8a7b6c5d4e")).toBe("example.com");
     expect(titleFor("https://ko-fi.com/dot")).toBe("Tip jar");
     expect(titleFor("javascript:alert(1)")).toBe("");
+  });
+
+  it("says what a phone number lacks, and what of it is not dialled", () => {
+    const doc = createDoc();
+    const said = (kind: "phone" | "whatsapp", value: string) => {
+      const [{ problem, hint }] = pageLinks({ ...doc, blocks: [{ id: "a", visible: true, type: "contact", kind, value, label: "Call", message: "" }] });
+      return { problem, hint };
+    };
+    expect(said("phone", "+49 30 123456")).toEqual({ problem: "", hint: "" });
+    expect(said("whatsapp", "0170 1234567").problem).toMatch(/country code/);
+    expect(said("whatsapp", "49 170 1234567").hint).toMatch(/\+491701234567/);
+    expect(said("phone", "030 123456").hint).toMatch(/country code/);
+    expect(said("phone", "+1 555 123 4567 ext. 12").hint).toMatch(/extension/);
+    expect(said("phone", "+49 30 123456, +49 170 1234567").hint).toMatch(/first/);
+    expect(said("phone", "112").hint).toBe("");
   });
 
   it("lists every address of a page with its trouble", () => {

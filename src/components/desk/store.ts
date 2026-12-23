@@ -1,12 +1,12 @@
 "use client";
 /** The page that is open in the workspace: its history, and how it is kept in this browser. */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { t } from "@/i18n";
+import { plural, t } from "@/i18n";
 import { type History, toast, useHistory } from "@/kit";
 import { createDoc, uid } from "@/lib/bio/defaults";
 import { getExample } from "@/lib/bio/examples";
 import { refreshStarter } from "@/lib/bio/starter";
-import { getCurrentId, listDocs, loadDoc, saveDoc, saveNow, setCurrentId, wakeStorage } from "@/lib/bio/storage";
+import { type Arrivals, getCurrentId, listDocs, loadDoc, named, saveDoc, saveNow, setCurrentId, takeClassic, wakeStorage } from "@/lib/bio/storage";
 import type { PageDoc } from "@/lib/bio/types";
 import { useLocale } from "@/use-locale";
 
@@ -38,12 +38,19 @@ export function own(doc: PageDoc): PageDoc {
   return { ...doc, id: uid("p"), createdAt: now, updatedAt: now };
 }
 
-/** The page this visit begins with: the one in the address, the last one, the newest one, or an example. */
-async function first(): Promise<{ doc: PageDoc; untouched: boolean; lost: boolean }> {
+const inThisWindow = (name: string): string => named((of) => t("{name} (this window)", { name: of }), name);
+
+type Start = { doc: PageDoc; untouched: boolean; lost?: boolean };
+
+/**
+ * The page this visit begins with: the one in the address, the last one, the newest one, or an example.
+ * Somebody who has no page here yet goes on with the one that is open in the classic design.
+ */
+async function first(news: Promise<Arrivals>): Promise<Start> {
   const asked = new URLSearchParams(location.search);
   const example = getExample(asked.get("example") ?? "");
-  if (example) return { doc: own(example.build()), untouched: true, lost: false };
-  if (asked.has("new")) return { doc: createDoc(), untouched: true, lost: false };
+  if (example) return { doc: own(example.build()), untouched: true };
+  if (asked.has("new")) return { doc: createDoc(), untouched: true };
   let lost = false;
   const read = async (id: string) => {
     try {
@@ -53,10 +60,13 @@ async function first(): Promise<{ doc: PageDoc; untouched: boolean; lost: boolea
       return null;
     }
   };
-  const last = getCurrentId();
+  // The page that was open last may have a newer version there.
+  const theirs = (await news).open;
+  const last = getCurrentId() ?? (typeof theirs === "string" ? theirs : null);
   let doc = last ? await read(last) : null;
   if (!doc) for (const { id } of await listDocs()) if (id !== last && (doc = await read(id))) break;
-  return doc ? { doc, untouched: false, lost } : { doc: own(sample()), untouched: true, lost };
+  if (doc) return { doc, untouched: false, lost };
+  return { doc: theirs && typeof theirs === "object" ? theirs : own(sample()), untouched: true, lost };
 }
 
 export function useDesk(): Desk {
@@ -105,7 +115,7 @@ export function useDesk(): Desk {
           let page = next;
           if (!(await saveDoc({ ...next, updatedAt: at }, mine.seen))) {
             // Another window has stored its own version since. Both stay: this one goes on as a page of its own.
-            page = { ...next, id: uid("p"), name: t("{name} (this window)", { name: next.name }).slice(0, 80), createdAt: at };
+            page = { ...next, id: uid("p"), name: inThisWindow(next.name), createdAt: at };
             await saveDoc({ ...page, updatedAt: at });
           }
           mine.seen = at;
@@ -156,20 +166,60 @@ export function useDesk(): Desk {
     [flush, put],
   );
 
+  /** What came over from the classic design is said, apart from the page that is open now. */
+  const tell = useCallback(
+    ({ came, failed }: Arrivals, shown: string) => {
+      const others = came.filter(({ id }) => id !== shown);
+      const [{ id = "", name = "" } = {}] = others;
+      if (others.length === 1)
+        toast(t("“{name}” came over from the classic design.", { name }), {
+          action: {
+            label: t("Open it"),
+            onClick: () =>
+              void loadDoc(id)
+                .then((page) => page && open(page, false))
+                .catch(() => toast.error(t("This page could not be opened."))),
+          },
+          duration: 15_000,
+        });
+      else if (others.length) toast(plural(others.length, "{count} page came over from the classic design.", "{count} pages came over from the classic design."), { description: t("You find them under Pages."), duration: 15_000 });
+      if (failed) toast.error(t("Not every page from the classic design could be taken over."), { description: t("They are still there, and nothing is lost. This browser may have no room for a second copy."), duration: 15_000 });
+    },
+    [open],
+  );
+
   useEffect(() => {
     let active = true;
-    wakeStorage();
-    first()
-      .catch(() => ({ doc: own(sample()), untouched: true, lost: false }))
-      .then((found) => {
+    /** The first try finds nothing open. Later ones must not lose what somebody has begun in the meantime. */
+    const start = async (again: boolean) => {
+      const news = takeClassic();
+      const none: Arrivals = { came: [], failed: 0, open: null };
+      const arrivals = news.catch(() => none);
+      try {
+        const found = await first(arrivals);
         if (!active) return;
-        put(found.doc, found.untouched);
+        if (again) await open(found.doc, found.untouched);
+        else put(found.doc, found.untouched);
         if (found.lost) toast.error(t("A stored page could not be read."), { description: t("It stays where it is. A backup file of it would still open under Pages.") });
-      });
+        const came = await arrivals;
+        for (const { id, updatedAt } of came.came) line.current?.postMessage({ id, at: updatedAt });
+        if (active) tell(came, found.doc.id);
+      } catch {
+        if (!active) return;
+        if (!again) put(own(sample()), true);
+        toast.error(t("This browser does not open its storage right now."), {
+          description: t("Your saved pages are still in there. What you change now cannot be saved, so download a backup before you leave."),
+          action: { label: t("Try again"), onClick: () => void start(true) },
+          duration: Infinity,
+        });
+      }
+    };
+    wakeStorage();
+    void start(false);
     return () => {
       active = false;
     };
-  }, [put]);
+  }, [put, open, tell]);
 
   // The texts that came with an example follow the language of the app until somebody changes them.
   useEffect(() => amend(refreshStarter), [lang, amend, opened]);
@@ -200,7 +250,7 @@ export function useDesk(): Desk {
       const mine = session.current;
       const at = Math.max(Date.now(), (mine.seen ?? 0) + 1);
       const { doc: last } = latest.current;
-      const page = mine.elsewhere ? { ...last, id: uid("p"), name: t("{name} (this window)", { name: last.name }).slice(0, 80) } : last;
+      const page = mine.elsewhere ? { ...last, id: uid("p"), name: inThisWindow(last.name) } : last;
       setCurrentId(page.id);
       saveNow({ ...page, updatedAt: at });
       if (page === last) mine.seen = at;
@@ -221,7 +271,7 @@ export function useDesk(): Desk {
   // Two windows with the same page: the one that rests shows what the other one has changed.
   useEffect(() => {
     if (typeof BroadcastChannel === "undefined") return;
-    const channel = new BroadcastChannel("linkbio");
+    const channel = new BroadcastChannel("linkbio-new");
     line.current = channel;
     channel.onmessage = ({ data }: MessageEvent<{ id?: string } | null>) => {
       if (!data?.id || data.id !== latest.current.doc.id) return;

@@ -1,4 +1,5 @@
 import { t } from "@/i18n";
+import { isPhone, readPhone } from "./phone";
 import type { ContactBlock } from "./types";
 
 /**
@@ -20,7 +21,6 @@ export type UrlCheck =
 const JUNK = /[\u0000-\u0020\u007f-\u009f\u200b-\u200f\u2028-\u202f\ufeff]/g;
 
 const EMAIL = /^[^\s@<>"']+@[^\s@<>"']+\.[^\s@<>"']{2,}$/;
-const PHONE = /^\+?[\d\s().-]{6,24}$/;
 /** Letters of any script, so münchen.de and пример.рф work without typing https://. */
 const DOMAIN = /^(localhost|([\p{L}\p{N}-]+\.)+\p{L}{2,})(:\d+)?([/?#].*)?$/iu;
 /** Like JUNK but keeps ordinary spaces, which belong in a link as %20 ("my file.pdf", "text=Hello there"). */
@@ -49,8 +49,8 @@ export function checkUrl(input: string, opts: { webOnly?: boolean } = {}): UrlCh
     if (EMAIL.test(raw) && !raw.slice(0, raw.indexOf("@")).includes("/") && !opts.webOnly) {
       candidate = `mailto:${raw}`;
       note = "Treated as an email address.";
-    } else if (PHONE.test(raw) && !opts.webOnly) {
-      candidate = `tel:${raw.replace(/[^\d+]/g, "")}`;
+    } else if (isPhone(raw) && !opts.webOnly) {
+      candidate = `tel:${readPhone(raw).numbers[0]}`;
       note = "Treated as a phone number.";
     } else if (squeezed.startsWith("//")) {
       candidate = `https:${kept}`;
@@ -60,8 +60,12 @@ export function checkUrl(input: string, opts: { webOnly?: boolean } = {}): UrlCh
     } else {
       return { ok: false, reason: "invalid", message: t("This does not look like a link. Try https://example.com") };
     }
+  } else if (/^(?:tel|sms):/i.test(squeezed)) {
+    const said = asCall(raw);
+    if (!said) return { ok: false, reason: "invalid", message: t("The phone number is not valid.") };
+    candidate = said;
   } else {
-    candidate = squeezed.startsWith("mailto:") || squeezed.startsWith("tel:") || squeezed.startsWith("sms:") ? raw.replace(/^\s+/, "") : kept;
+    candidate = /^mailto:/i.test(squeezed) ? raw : kept;
   }
 
   let url: URL;
@@ -100,10 +104,6 @@ export function checkUrl(input: string, opts: { webOnly?: boolean } = {}): UrlCh
   if (url.protocol === "mailto:" && !EMAIL.test(decode(url.pathname.split(",")[0] ?? ""))) {
     return { ok: false, reason: "invalid", message: t("The email address is not valid.") };
   }
-  // Count the digits: "+33 1 23 45 67 89" has no three in a row and is still a number.
-  if ((url.protocol === "tel:" || url.protocol === "sms:") && url.pathname.replace(/\D/g, "").length < 3) {
-    return { ok: false, reason: "invalid", message: t("The phone number is not valid.") };
-  }
   return { ok: true, href: url.href, scheme: url.protocol, note };
 }
 
@@ -113,7 +113,23 @@ export function safeUrl(input: string, opts: { webOnly?: boolean } = {}): string
   return r.ok ? r.href : "";
 }
 
-const digits = (s: string) => s.replace(/[^\d+]/g, "");
+/** A tel: or sms: address with its number the way phones dial it. Several people can get one text message. */
+function asCall(address: string): string {
+  const [, scheme, said, rest] = /^\s*(tel|sms):([^?]*)(.*)$/is.exec(address) ?? [];
+  if (!scheme) return "";
+  // Commas before the last digits are pauses: some people write them down to get past a switchboard.
+  const [, main, pauses] = /^(.*\d.*?)([,;]+\d{1,8}#?)$/s.exec(said) ?? ["", said, ""];
+  const { numbers } = readPhone(scheme.toLowerCase() === "tel" && main ? main : said);
+  if (!numbers.length) return "";
+  return scheme.toLowerCase() === "tel" ? `tel:${numbers[0]}${readPhone(main).numbers.length === 1 ? pauses.replace("#", "%23") : ""}${rest}` : `sms:${numbers.join(",")}${rest}`;
+}
+
+/** WhatsApp finds a number only with its country code, written without + and zeros in front. "" when the code is missing. */
+export function chatNumber(value: string): string {
+  const [number = ""] = readPhone(value).numbers;
+  const digits = number.replace("+", "");
+  return /^[1-9]\d{6,}$/.test(digits) ? digits : "";
+}
 
 /** Builds the link for a contact button. Returns "" when the value cannot make a safe link. */
 export function contactHref(block: Pick<ContactBlock, "kind" | "value" | "message">): string {
@@ -122,25 +138,24 @@ export function contactHref(block: Pick<ContactBlock, "kind" | "value" | "messag
   if (!value) return "";
   switch (block.kind) {
     case "email": {
-      const address = value.replace(/^mailto:/i, "");
+      const [address, ...query] = value.replace(/^mailto:/i, "").split("?");
       if (!EMAIL.test(address)) return "";
-      return safeUrl(`mailto:${address}${message ? `?subject=${encodeURIComponent(message)}` : ""}`);
+      const others = query.join("?").split("&").filter((one) => one && !(message && /^subject=/i.test(one)));
+      const all = message ? [...others, `subject=${encodeURIComponent(message)}`] : others;
+      return safeUrl(`mailto:${address}${all.length ? `?${all.join("&")}` : ""}`);
     }
     case "phone": {
-      const n = digits(value.replace(/^tel:/i, ""));
-      return n.replace(/\D/g, "").length >= 3 ? safeUrl(`tel:${n}`) : "";
+      const [number] = readPhone(value).numbers;
+      return number ? `tel:${number}` : "";
     }
     case "sms": {
-      const n = digits(value.replace(/^sms:/i, ""));
-      if (n.replace(/\D/g, "").length < 3) return "";
-      return safeUrl(`sms:${n}${message ? `?body=${encodeURIComponent(message)}` : ""}`);
+      const [number] = readPhone(value).numbers;
+      return number ? safeUrl(`sms:${number}${message ? `?body=${encodeURIComponent(message)}` : ""}`) : "";
     }
     case "whatsapp": {
       if (/^https?:/i.test(value)) return safeUrl(value, { webOnly: true });
-      // wa.me wants the number with its country code and no leading zeros: drop "(0)" and a leading "00".
-      const n = value.replace(/\(0\)/g, "").replace(/\D/g, "").replace(/^00/, "");
-      if (n.length < 6) return "";
-      return `https://wa.me/${n}${message ? `?text=${encodeURIComponent(message)}` : ""}`;
+      const number = chatNumber(value);
+      return number ? `https://wa.me/${number}${message ? `?text=${encodeURIComponent(message)}` : ""}` : "";
     }
     case "telegram": {
       if (/^https?:/i.test(value)) return safeUrl(value, { webOnly: true });

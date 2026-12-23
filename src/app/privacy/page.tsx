@@ -3,6 +3,7 @@ import { Art } from "@/components/page/art";
 import { SavedWork } from "@/components/site/saved-work";
 import { SiteFooter } from "@/components/site/site-footer";
 import { SiteHeader, SkipLink } from "@/components/site/site-header";
+import { DesignNote } from "@/design/DesignSwitch";
 import { Updated } from "@/components/site/updated";
 import "@/styles/parts.css";
 import "@/styles/text.css";
@@ -13,7 +14,7 @@ export const metadata: Metadata = {
   alternates: { canonical: "/privacy/" },
 };
 
-const sections: { title: string; body: string[] }[] = [
+const sections: { title: string; body: string[]; /** With the note about the one cookie there is. */ design?: true }[] = [
   {
     title: "The short version",
     body: [
@@ -48,9 +49,11 @@ const sections: { title: string; body: string[] }[] = [
   },
   {
     title: "Cookies and storage",
+    design: true,
     body: [
-      "LinkBio sets no cookies. Your browser's storage holds your pages, the page you dressed on the home page, earlier looks from Remix, small preferences such as the language, light or dark colours and the last page you opened, and a copy of the app itself so that it opens without a connection.",
-      "The button on this page deletes your pages and looks. Clearing this site's data in your browser settings removes the rest as well.",
+      "Your browser's storage holds your pages, the page you dressed on the home page, earlier looks from Remix, small preferences such as the language, light or dark colours and the last page you opened, and a copy of the app itself so that it opens without a connection.",
+      "LinkBio has two designs, and each keeps its own pages. When you open the builder here, it copies what is new in the classic design. The pages there stay as they are.",
+      "The button on this page deletes your pages and looks, also the pages in the classic design. Clearing this site's data in your browser settings removes the rest as well.",
     ],
   },
   {
@@ -79,12 +82,13 @@ export default function PrivacyPage() {
           {sections.map((section) => (
             <section key={section.title}>
               <h2>{section.title}</h2>
+              {section.design ? <DesignNote /> : null}
               {section.body.map((text) => (
                 <p key={text}>{text}</p>
               ))}
             </section>
           ))}
-          <Updated on="2026-12-22" />
+          <Updated on="2026-12-23" />
         </div>
       </main>
       <SiteFooter />

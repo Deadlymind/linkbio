@@ -1,11 +1,13 @@
 /** Changes to a page. Each one takes a page and gives back another; the first stays as it was. */
+import { contrast, mix } from "./color";
 import { createBlock, uid } from "./defaults";
 import type { FoundHeading, FoundLink } from "./links";
 import { linkBlocks } from "./links";
+import { baseBackground, bodyColours, READABLE, underTexts } from "./look";
 import { MAX_BLOCKS, MAX_STICKERS } from "./normalize";
 import type { Look } from "./remix";
 import { starterBlock, starterSticker } from "./starter";
-import { getArt } from "./stickers";
+import { getArt, paints } from "./stickers";
 import { getPreset, sameLook, wear } from "./themes";
 import type { Asset, Block, BlockType, PageDoc, Sticker, Theme } from "./types";
 
@@ -106,7 +108,24 @@ export function pictureBlocks(assets: readonly Asset[]): Block[] {
 /** Links that were read from a list, as buttons on the page. */
 export const addLinks = (doc: PageDoc, entries: readonly (FoundLink | FoundHeading)[], options: { row: boolean; icons: boolean }, before: string | null = null): PageDoc => insertBlocks(doc, linkBlocks(entries, options), before);
 
-export const dress = (doc: PageDoc, theme: Theme): PageDoc => ({ ...doc, theme: wear(doc.theme, theme) });
+/**
+ * Shapes lie behind texts. When these get another colour, a shape on which they can no longer be read
+ * gets one of the new look. All others keep theirs.
+ */
+function tint(doc: PageDoc, before: Theme): PageDoc {
+  const { background, colors } = doc.theme;
+  if (colors.text === before.colors.text) return doc;
+  const reads = (colour: string) => contrast(colors.text, colour) >= READABLE;
+  const under = new Set(underTexts(doc).filter((one) => getArt(one.art ?? "")?.group === "shapes" && !bodyColours(one).every(reads)));
+  if (!under.size) return doc;
+  const ground = baseBackground(doc.theme);
+  const away = contrast(colors.text, "#ffffff") > contrast(colors.text, "#000000") ? "#ffffff" : "#000000";
+  const own = [colors.accent, ...(background.type === "pattern" ? [background.pattern.ink] : []), ...[0.7, 0.5, 0.35, 0.22].map((part) => mix(ground, colors.accent, part)), mix(ground, away, 0.4), away];
+  const colour = own.find((one) => reads(one) && contrast(one, ground) > 1.04) ?? away;
+  return { ...doc, stickers: doc.stickers.map((one) => (under.has(one) ? { ...one, colour, second: reads(paints(getArt(one.art!)!, "", one.second)["2"]) ? one.second : mix(colour, away, 0.6) } : one)) };
+}
+
+export const dress = (doc: PageDoc, theme: Theme): PageDoc => tint({ ...doc, theme: wear(doc.theme, theme) }, doc.theme);
 export function dressAs(doc: PageDoc, preset: string): PageDoc {
   const found = getPreset(preset);
   return found ? dress(doc, found.theme) : doc;

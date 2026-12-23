@@ -56,6 +56,12 @@
 .site-tools .pages-button {
   display: none;
 }
+/* In the menu of a phone the other design stands apart from the pages. */
+.pages .ld-design-row {
+  margin-block-start: 6px;
+  border-block-start: 1.5px solid var(--line);
+  border-radius: 0 0 14px 14px;
+}
 .pages .choice {
   min-height: 58px;
   padding-inline: 18px;
@@ -119,6 +125,9 @@ main {
   }
   .site-tools .pages-button {
     display: inline-grid;
+  }
+  .site-tools .ld-design {
+    display: none;
   }
   .site-tools :is(.ld-lang, .icon-button, .k-loadout) {
     width: 44px;

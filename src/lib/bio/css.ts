@@ -1,7 +1,7 @@
 /** The styles of a page. Only what the page uses goes into it, so a small page is a small file. */
-import { contrast, mix, readableOn, rgba } from "./color";
+import { contrast, lowest, mix, readableOn, rgba } from "./color";
 import { type Alphabet, type FontDef, fontStack, getFont, lettersFor, RANGES } from "./fonts";
-import { baseBackground, buttonFill, cardFill, mutedText, SOFT } from "./look";
+import { backgroundSamples, baseBackground, bodyColours, buttonFill, cardFill, mutedText, SOFT, underTexts } from "./look";
 import { patternCss } from "./patterns";
 import { wordWidth } from "./stickers";
 import type { AvatarShape, ButtonShape, PageDoc } from "./types";
@@ -69,6 +69,31 @@ function widestWord(name: string, wide: number): number {
   return Math.max(...name.split(/\s+/).map((word) => wordWidth(word) * wide), 1);
 }
 
+/**
+ * The small things that make a page of the classic design look the way it did there: its quiet cards and
+ * dates, sizes and lines. They stand behind the ordinary rules, and only where the page has such parts.
+ */
+function classicRules(has: (part: string, css: string) => string, accent: string): string {
+  return [
+    has("name", `.name{line-height:1.2;letter-spacing:-.01em;text-wrap:wrap}`),
+    has("vf", `.vf{vertical-align:-.12em;margin-inline-start:.25em;width:.85em;height:.85em;color:var(--accent)}`),
+    has("handle", `.handle{margin:4px 0 0}`),
+    has("bio", `.bio{text-wrap:wrap}`),
+    has("btn", `.btn__label{text-wrap:wrap}.btn__sub{font-size:.84em;opacity:.86}@media (max-width:380px){.btn{gap:10px;padding:8px 14px}.btn :is(.btn__lead,.btn__trail,.btn__lead img){width:40px;height:40px}}`),
+    has("hd", `.hd{margin-top:10px;line-height:1.3;text-wrap:wrap}`),
+    has("im", `.im figcaption{font-size:.9em}`),
+    has("dv", `.dv--line{height:1px}.dv--dots i{width:5px;height:5px}`),
+    has("vd", `.vd__link{background:linear-gradient(135deg,${mix(accent, "#000000", 0.35)},${mix(accent, "#000000", 0.8)})}.vd__shade{background:linear-gradient(to top,rgba(0,0,0,.72),rgba(0,0,0,.18))}.vd__play{box-shadow:0 8px 30px rgba(0,0,0,.4)}.vd__title{text-shadow:0 1px 8px rgba(0,0,0,.6)}.vd__note{font-size:.78em;opacity:.9;text-shadow:0 1px 8px rgba(0,0,0,.6)}`),
+    has(
+      "cd",
+      `.cd__title{font-size:1.1em;line-height:1.5}.cd__grid{flex-wrap:nowrap}.cd__grid div{min-width:0;flex:0 1 72px;overflow-wrap:anywhere}.cd__grid b{font-size:1.7em;font-weight:bolder;white-space:normal}.cd__grid span{font-size:.74em;color:var(--muted);text-transform:uppercase;letter-spacing:.06em}` +
+        `.cd__date{color:var(--muted);font-size:.88em}.cd__done{font-size:1.3em}@media (max-width:380px){.cd__grid div{min-width:52px}}`,
+    ),
+    has("fq", `.fq__a{color:var(--muted)}`),
+    has("foot", `.foot{font-size:.84em}`),
+  ].join("");
+}
+
 const ENTRANCES: Record<string, string> = {
   fade: "@keyframes in{from{opacity:0}}",
   rise: "@keyframes in{from{opacity:0;transform:translateY(16px)}}",
@@ -84,7 +109,9 @@ export function pageCss(doc: PageDoc, used: ReadonlySet<string>, options: CssOpt
   const body = getFont(theme.fonts.body);
   const base = baseBackground(theme);
   /** Two of the fonts turn "(1)", "(c)" or "->" into signs of their own. What somebody writes should stay what it is. */
-  const literal = [heading.id, body.id].some((id) => id === "rethink-sans" || id === "manrope") ? ";font-variant-ligatures:no-common-ligatures" : "";
+  const literal = !theme.classic && [heading.id, body.id].some((id) => id === "rethink-sans" || id === "manrope") ? ";font-variant-ligatures:no-common-ligatures" : "";
+  /** Cards that are nearly see-through hold no text on a pattern, which the classic design does not have. */
+  const quiet = Boolean(theme.classic) && bg.type !== "pattern";
   const dark = contrast(base, "#ffffff") > contrast(base, "#000000");
   const has = (part: string, css: string) => (used.has(part) ? css : "");
   const hover = (css: string) => (mini ? "" : `@media (hover:hover){${css}}`);
@@ -93,7 +120,7 @@ export function pageCss(doc: PageDoc, used: ReadonlySet<string>, options: CssOpt
   let edge = "transparent";
   let edgeWidth = 0;
   let shadow = "none";
-  let raised = `0 10px 22px -12px ${rgba(dark ? "#000000" : colors.text, 0.55)}`;
+  let raised = `0 10px ${theme.classic ? 24 : 22}px -12px ${rgba(dark ? "#000000" : colors.text, 0.55)}`;
   if (button.style === "outline") {
     edge = colors.buttonBg;
     edgeWidth = 2;
@@ -103,8 +130,8 @@ export function pageCss(doc: PageDoc, used: ReadonlySet<string>, options: CssOpt
   } else if (button.style === "shadow") {
     edge = colors.shadow;
     edgeWidth = 2;
-    shadow = `4px 5px 0 ${colors.shadow}`;
-    raised = `6px 8px 0 ${colors.shadow}`;
+    shadow = `${theme.classic ? "5px 5px" : "4px 5px"} 0 ${colors.shadow}`;
+    raised = `${theme.classic ? "7px 7px" : "6px 8px"} 0 ${colors.shadow}`;
   } else if (button.style === "sticker") {
     fill = colors.buttonBg;
     edge = "#fff";
@@ -132,9 +159,9 @@ export function pageCss(doc: PageDoc, used: ReadonlySet<string>, options: CssOpt
   const vars = [
     `--bg:${base}`,
     `--text:${colors.text}`,
-    `--muted:${mutedText(theme)}`,
-    `--line:${rgba(colors.text, 0.18)}`,
-    `--card:${cardFill(theme)}`,
+    `--muted:${quiet ? rgba(colors.text, 0.74) : mutedText(theme, underTexts(doc).flatMap(bodyColours))}`,
+    `--line:${rgba(colors.text, quiet ? 0.16 : 0.18)}`,
+    `--card:${quiet ? rgba(colors.text, 0.07) : cardFill(theme)}`,
     `--accent:${colors.accent}`,
     `--on-accent:${readableOn(colors.accent)}`,
     `--btn:${fill}`,
@@ -144,7 +171,7 @@ export function pageCss(doc: PageDoc, used: ReadonlySet<string>, options: CssOpt
     `--shadow:${shadow}`,
     `--corner:${corner}`,
     `--card-corner:${card}`,
-    `--small:${small}`,
+    `--small:${theme.classic && button.shape === "rounded" ? "12px" : small}`,
     `--gap:${theme.spacing.gap}px`,
     `--width:${theme.spacing.width}px`,
     `--pad:${bg.sheet ? Math.max(theme.spacing.padding, 26) : theme.spacing.padding}px`,
@@ -194,7 +221,7 @@ export function pageCss(doc: PageDoc, used: ReadonlySet<string>, options: CssOpt
     ),
     has("av--ring", profile.avatarShape === "flower" || profile.avatarShape === "burst" ? `.av--ring{padding:4px;background:var(--accent)}` : `.av--ring{padding:4px;border:2px solid var(--accent)}`),
     has("name", `.name{margin:0;font-family:var(--font-h);font-weight:var(--bold-h);font-size:${scale}em;font-size:min(${scale}em,calc(100cqw/${word.toFixed(2)}));line-height:1.12;text-wrap:balance}`),
-    has("vf", `.vf{display:inline-block;vertical-align:-.1em;margin-inline-start:.22em;width:.8em;height:.8em;color:var(--accent)}`),
+    has("vf", `.vf{display:inline-block;vertical-align:-.1em;margin-inline-start:.22em;width:.8em;height:.8em;color:${lowest(colors.accent, backgroundSamples(theme)) >= 3 ? "var(--accent)" : "var(--text)"}}`),
     has("handle", `.handle{margin:6px 0 0;color:var(--muted);font-size:.95em}`),
     has("bio", `.bio{margin:10px auto 0;max-width:34em;white-space:pre-line;text-wrap:balance}`),
     `.blocks{display:flex;flex-direction:column;gap:var(--gap)}.blk{min-width:0}.blk[hidden]{display:none}`,
@@ -203,7 +230,7 @@ export function pageCss(doc: PageDoc, used: ReadonlySet<string>, options: CssOpt
       "btn",
       `.btn{position:relative;display:flex;align-items:center;gap:10px;min-height:56px;padding:8px 14px;border-radius:var(--corner);background:var(--btn);color:var(--btn-text);border:var(--edge-w) solid var(--edge);box-shadow:var(--shadow);text-decoration:none;font-weight:var(--bold-b);line-height:1.3;transition:transform .18s ease,box-shadow .18s ease,filter .18s ease;-webkit-tap-highlight-color:transparent}` +
         `.btn__lead,.btn__trail{flex:none;width:40px;height:40px;display:grid;place-items:center}.btn__lead img{width:40px;height:40px;object-fit:cover;border-radius:var(--small)}` +
-        `.btn__label{flex:1;min-width:0;text-align:center;padding:4px 6px}.btn__sub{display:block;font-weight:400;font-size:.86em;margin-top:1px}` +
+        `.btn__label{flex:1;min-width:0;text-align:center;text-wrap:balance;padding:4px 6px}.btn__sub{display:block;font-weight:400;font-size:.86em;margin-top:1px}` +
         (lift ? hover(`.btn:hover{${lift}}`) : "") +
         `.btn:active{transform:scale(.985);filter:brightness(.96)}@media (max-width:380px){.btn{min-height:52px;gap:3px;padding:8px 10px}.btn :is(.btn__lead,.btn__trail,.btn__lead img){width:32px;height:32px}}`,
     ),
@@ -251,6 +278,7 @@ export function pageCss(doc: PageDoc, used: ReadonlySet<string>, options: CssOpt
       `.st{position:absolute;z-index:2;width:var(--s);height:var(--s);margin:calc(var(--s)/-2) 0 0 calc(var(--s)/-2);transform:rotate(var(--r,0deg)) scaleX(var(--f,1));pointer-events:none;filter:drop-shadow(0 1px 1.5px rgba(40,10,30,.36))}.st--back{z-index:-1}.st--flat{filter:none}` +
         `.st svg,.st img{display:block;width:100%;height:100%;object-fit:contain}.st text{font-family:var(--font-h);font-weight:var(--bold-h)}`,
     ),
+    theme.classic ? classicRules(has, colors.accent) : "",
     has("st--cut", `.st--cut img{filter:drop-shadow(0 2px 0 #fff) drop-shadow(0 -2px 0 #fff) drop-shadow(2px 0 0 #fff) drop-shadow(-2px 0 0 #fff)}`),
     moves("pulse", `@keyframes pulse{50%{transform:scale(1.035)}}.an--pulse{animation:pulse 2.2s ease-in-out infinite}`),
     moves("wiggle", `@keyframes wiggle{0%,86%,100%{transform:rotate(0)}89%{transform:rotate(-2.2deg)}92%{transform:rotate(2.2deg)}95%{transform:rotate(-1.4deg)}98%{transform:rotate(1deg)}}.an--wiggle{animation:wiggle 3.2s ease-in-out infinite}`),
@@ -263,7 +291,7 @@ export function pageCss(doc: PageDoc, used: ReadonlySet<string>, options: CssOpt
     mini ? "" : `@media print{.bg{display:none}body{color:#000}${has("btn", ".btn{box-shadow:none;border:1px solid #000;background:none;color:#000}")}}`,
     options.scope === "preview"
       ? has("empty", `.empty{margin:0;padding:16px;border:2px dashed var(--text);border-radius:14px;text-align:center;font:600 14px/1.4 system-ui,sans-serif}`) +
-        `.is-static .in,.is-static .st{animation:none}.is-set .in,.is-set .st{animation-delay:0s}[data-id]{cursor:pointer}.blk--sel{outline:2.5px solid var(--text);outline-offset:5px;border-radius:6px}` +
+        `.is-static .in,.is-static .st{animation:none}.is-set .in,.is-set .st{animation-delay:0s}[data-id]{cursor:pointer}@media (pointer:coarse){.page{cursor:pointer}}.blk--sel{outline:2.5px solid var(--text);outline-offset:5px;border-radius:6px}` +
         `.blk--sched>.in{opacity:.5}.blk--sched::after{content:attr(data-note);position:absolute;z-index:3;top:-9px;inset-inline-end:8px;padding:2px 10px;border-radius:999px;background:var(--text);color:var(--bg);font:600 12px/1.5 system-ui,sans-serif}` +
         `@media (prefers-reduced-motion:no-preference){.is-live,.is-live .btn,.is-live .name,.is-live .av{transition:color .25s,background-color .25s,border-color .25s,border-radius .25s,box-shadow .2s,transform .18s,font-size .2s}}`
       : "",

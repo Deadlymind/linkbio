@@ -129,7 +129,7 @@ function background(v: unknown, has: (id: unknown) => string | null): Background
   };
 }
 
-function theme(v: unknown, has: (id: unknown) => string | null): Theme {
+function theme(v: unknown, has: (id: unknown) => string | null, classic: boolean): Theme {
   if (!isObj(v)) return cloneTheme(DEFAULT_THEME);
   const t = obj(v);
   const c = obj(t.colors);
@@ -168,6 +168,7 @@ function theme(v: unknown, has: (id: unknown) => string | null): Theme {
       entrance: oneOf(a.entrance, ["none", "fade", "rise", "pop"] as const, d.animation.entrance),
       hover: oneOf(a.hover, ["none", "lift", "grow", "tilt"] as const, d.animation.hover),
     },
+    ...(classic || t.classic === true ? { classic: true } : {}),
   };
 }
 
@@ -408,7 +409,7 @@ export function normalizeDoc(input: unknown, opts: { newId?: boolean } = {}): Pa
     profile: profile(input.profile, has),
     blocks,
     stickers,
-    theme: theme(input.theme, has),
+    theme: theme(input.theme, has, input.version === 1),
     settings: settings(input.settings, has),
     assets,
   };

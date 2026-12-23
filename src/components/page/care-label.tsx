@@ -2,7 +2,7 @@
 import { type ReactNode, useEffect, useState } from "react";
 import { locale, plural, t } from "@/i18n";
 import { readableSize } from "@/kit";
-import { exportSingle } from "@/lib/bio/export";
+import { exportSingle, reasonOf } from "@/lib/bio/export";
 import { composition, type PartName, requests, shares } from "@/lib/bio/measure";
 import type { PageDoc } from "@/lib/bio/types";
 import { useLocale } from "@/use-locale";
@@ -24,10 +24,10 @@ export async function makeFile(doc: PageDoc): Promise<Made> {
   return { of: doc, html, bytes, asks: requests(html).length, script: Boolean(rendered.script), parts: shares(composition(html)) };
 }
 
-/** Keeps the finished file ready while the page changes. */
-export function useMade(doc: PageDoc, wait = 500): { made: Made | null; failed: boolean } {
+/** Keeps the finished file ready while the page changes. `failed` says why there is none. */
+export function useMade(doc: PageDoc, wait = 500): { made: Made | null; failed: string } {
   const [made, setMade] = useState<Made | null>(null);
-  const [failed, setFailed] = useState(false);
+  const [failed, setFailed] = useState("");
   useEffect(() => {
     let current = true;
     const timer = setTimeout(() => {
@@ -35,10 +35,13 @@ export function useMade(doc: PageDoc, wait = 500): { made: Made | null; failed: 
         (next) => {
           if (!current) return;
           setMade(next);
-          setFailed(false);
+          setFailed("");
         },
-        () => {
-          if (current) setFailed(true);
+        (error) => {
+          if (!current) return;
+          // Not the weight of an earlier page beside a page that cannot be made.
+          setMade(null);
+          setFailed(reasonOf(error));
         },
       );
     }, wait);
@@ -51,7 +54,7 @@ export function useMade(doc: PageDoc, wait = 500): { made: Made | null; failed: 
 }
 
 /** The finished file, described like the label in a jumper. Every number is read from the file itself. */
-export function CareLabel({ made, failed, className = "" }: { made: Made | null; failed: boolean; className?: string }) {
+export function CareLabel({ made, failed, className = "" }: { made: Made | null; failed: string; className?: string }) {
   useLocale();
   return (
     <div className={`care-label ${className}`}>
@@ -59,7 +62,7 @@ export function CareLabel({ made, failed, className = "" }: { made: Made | null;
         index.html
       </p>
       <p className="care-size" aria-live="polite">
-        {made ? t("{size}, in one piece", { size: readableSize(made.bytes) }) : failed ? t("Could not be weighed: a font did not load.") : t("Weighing the file…")}
+        {made ? t("{size}, in one piece", { size: readableSize(made.bytes) }) : failed || t("Weighing the file…")}
       </p>
       <div className="care-bar" aria-hidden="true">
         {made?.parts.map(({ part, percent }) => <span key={part} style={{ flexGrow: percent, background: PART_COLOURS[part] }} />)}

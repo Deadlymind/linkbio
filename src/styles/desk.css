@@ -1099,6 +1099,10 @@ html[dir="rtl"] :is(.desk, .window) strong[dir="auto"] {
 .window-in {
   padding: 0 clamp(18px, 3vw, 34px) clamp(20px, 3vw, 32px);
 }
+/* What lies under a message can be scrolled out from under it. */
+.window:has(.k-toast) .window-in {
+  padding-block-end: 190px;
+}
 .window-head {
   position: sticky;
   z-index: 2;

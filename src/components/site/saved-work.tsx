@@ -30,7 +30,7 @@ export function SavedWork() {
     ask.current?.close();
     try {
       await clearKept();
-      setKept({ pages: 0, home: false, looks: 0 });
+      setKept({ pages: 0, classic: 0, home: false, looks: 0 });
       toast.success(t("Cleared the saved work"));
     } catch {
       toast.error(t("This browser did not let the page delete it. Clear the site data in your browser settings."));
@@ -41,6 +41,7 @@ export function SavedWork() {
   const parts = found
     ? [
         found.pages ? plural(found.pages, "{count} page in the builder", "{count} pages in the builder") : "",
+        found.classic ? plural(found.classic, "{count} page in the classic design", "{count} pages in the classic design") : "",
         found.home ? t("The page you dressed on the home page") : "",
         found.looks ? plural(found.looks, "{count} earlier look from Remix", "{count} earlier looks from Remix") : "",
       ].filter(Boolean)

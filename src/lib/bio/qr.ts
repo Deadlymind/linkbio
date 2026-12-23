@@ -1,4 +1,5 @@
 import qrcode from "qrcode-generator";
+import { picture } from "@/kit/picture";
 
 export interface QrOptions {
   /** Dark module colour. */
@@ -12,6 +13,8 @@ export interface QrOptions {
 export interface QrResult {
   svg: string;
   modules: number;
+  /** The correction it was drawn with: a lower one than asked for when the address needs the room. */
+  level: QrOptions["level"];
 }
 
 const QUIET = 4;
@@ -25,8 +28,17 @@ function marksAt(n: number): number[] {
   return [6, ...Array.from({ length: count - 1 }, (_, i) => n - 7 - step * (count - 2 - i))];
 }
 
-/** Builds a QR code as a standalone SVG string. Returns null when the text is too long. */
+/** Builds a QR code as a standalone SVG string. Returns null when the text is too long even with the lowest correction. */
 export function makeQr(text: string, opts: QrOptions): QrResult | null {
+  const levels = (["L", "M", "Q", "H"] as const).slice(0, "LMQH".indexOf(opts.level) + 1);
+  for (const level of levels.reverse()) {
+    const code = drawQr(text, { ...opts, level });
+    if (code) return code;
+  }
+  return null;
+}
+
+function drawQr(text: string, opts: QrOptions): QrResult | null {
   try {
     const qr = qrcode(0, opts.level);
     // Feed UTF-8 bytes: the library keeps only the low byte of each character.
@@ -55,7 +67,7 @@ export function makeQr(text: string, opts: QrOptions): QrResult | null {
       }
     }
     const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${size} ${size}" width="${size * 8}" height="${size * 8}"><rect width="${size}" height="${size}" fill="${opts.bg}"/><g fill="${opts.fg}"><path shape-rendering="crispEdges" d="${d}"/>${dots}</g></svg>`;
-    return { svg, modules: n };
+    return { svg, modules: n, level: opts.level };
   } catch {
     return null;
   }
@@ -73,7 +85,7 @@ export function qrToPng(svg: string, pixels: number): Promise<Blob> {
       if (!ctx) return reject(new Error("Canvas is not available"));
       ctx.imageSmoothingEnabled = false;
       ctx.drawImage(img, 0, 0, pixels, pixels);
-      canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error("Could not create the PNG"))), "image/png");
+      picture(canvas, "image/png").then(resolve, reject);
     };
     img.onerror = () => reject(new Error("Could not draw the QR code"));
     img.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;

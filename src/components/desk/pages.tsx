@@ -9,7 +9,7 @@ import { toast } from "@/kit";
 import { createDoc, uid } from "@/lib/bio/defaults";
 import { EXAMPLES } from "@/lib/bio/examples";
 import { DocError } from "@/lib/bio/normalize";
-import { deleteDoc, listDocs, loadDoc, saveDoc } from "@/lib/bio/storage";
+import { deleteDoc, listDocs, loadDoc, named, saveDoc } from "@/lib/bio/storage";
 import type { DocMeta, PageDoc } from "@/lib/bio/types";
 import { useOnce } from "@/lib/hooks";
 import { readBackup, saveBackup } from "./files";
@@ -57,7 +57,14 @@ function Small({ load, version }: { load: () => Promise<PageDoc | null> | PageDo
       active = false;
     };
   }, [seen, version]);
-  const page = useMemo(() => (doc ? renderMini(doc, addresses.of) : null), [doc, addresses]);
+  const page = useMemo(() => {
+    try {
+      return doc && renderMini(doc, addresses.of);
+    } catch {
+      // One page that cannot be drawn must not take the window with it. Its name and its backup are still there.
+      return null;
+    }
+  }, [doc, addresses]);
   return (
     <span ref={ref} className="small-phone">
       {page ? <Mini page={page} width={WIDTH} height={HEIGHT} /> : null}
@@ -118,7 +125,7 @@ export function PagesWindow({ desk, onClose }: { desk: Desk; onClose: () => void
       or("This page could not be copied.", async () => {
         const now = Date.now();
         const found = await read(id);
-        const name = t("{name} (copy)", { name: found.name }).slice(0, 80);
+        const name = named((of) => t("{name} (copy)", { name: of }), found.name);
         await saveDoc({ ...found, id: uid("p"), name, createdAt: now, updatedAt: now });
         await refresh();
         toast(t('Copied as "{name}".', { name }));
@@ -197,7 +204,7 @@ export function PagesWindow({ desk, onClose }: { desk: Desk; onClose: () => void
                 <strong data-user-content="" translate="no">
                   {doc.name}
                 </strong>
-                <small>Open now. It is kept from your first change on.</small>
+                <small>Open now, saved from your first change on</small>
               </button>
             </li>
           ) : null}

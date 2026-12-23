@@ -4,6 +4,7 @@ import { type ReactNode, useDeferredValue } from "react";
 import { CareLabel, makeFile, useMade } from "@/components/page/care-label";
 import { t } from "@/i18n";
 import { save, toast } from "@/kit";
+import { reasonOf } from "@/lib/bio/export";
 import type { PageDoc } from "@/lib/bio/types";
 import { useOnce } from "@/lib/hooks";
 import { useLocale } from "@/use-locale";
@@ -12,7 +13,7 @@ import { useLocale } from "@/use-locale";
 export function Care({ doc, go }: { doc: PageDoc; go: ReactNode }) {
   useLocale();
   const { made, failed } = useMade(useDeferredValue(doc));
-  const { busy, once } = useOnce(() => toast.error(t("The file could not be made."), { description: t("One of its fonts did not load. Check the connection and try again.") }));
+  const { busy, once } = useOnce((error) => toast.error(t("The file could not be made."), { description: reasonOf(error) }));
   const download = () =>
     once(async () => {
       const { html } = made?.of === doc ? made : await makeFile(doc);

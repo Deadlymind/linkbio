@@ -110,7 +110,7 @@ function List({ desk, tools, onOpen }: { desk: Desk; tools: Tools; onOpen: (id: 
 
   const nameOf = (id: string | number) => {
     const block = doc.blocks.find((one) => one.id === id);
-    return block ? `${t(BLOCK_INFO[block.type].label)} "${blockSummary(block)}"` : t("block");
+    return block ? t("{name}: {what}", { name: t(BLOCK_INFO[block.type].label), what: blockSummary(block) }) : t("block");
   };
   const position = (id: string | number) => doc.blocks.findIndex((block) => block.id === id) + 1;
   const announcements: Announcements = {

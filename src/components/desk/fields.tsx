@@ -392,7 +392,7 @@ export function IconField({ value, onChange }: { value: string; onChange: (icon:
       <Flyout
         className="input pick"
         sheetClass="icons"
-        label={`${t("Icon")}: ${spoken(value)}`}
+        label={t("{name}: {what}", { name: t("Icon"), what: spoken(value) })}
         title={t("Icon")}
         button={
           <>
@@ -453,7 +453,7 @@ export function FontField({ label, value, onChange }: { label: string; value: st
       <Flyout
         className="input pick"
         sheetClass="fonts"
-        label={`${t(label)}: ${font.file ? font.label : t(font.label)}`}
+        label={t("{name}: {what}", { name: t(label), what: font.file ? font.label : t(font.label) })}
         title={t(label)}
         button={
           <span translate={font.file ? "no" : undefined} style={{ fontFamily: fontStack(font), fontWeight: font.bold }}>

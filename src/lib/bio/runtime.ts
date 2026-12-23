@@ -2,14 +2,17 @@
  * The only JavaScript an exported page can contain. It is plain ES5, has no dependencies and is
  * left out completely when a page has no countdown, no scheduled link and no video.
  *
- * The page works without it: a countdown shows its date, a video is a normal link to the video
- * site, and scheduled links stay hidden.
+ * The page works without it: a countdown shows its date in UTC, a video is a normal link to the
+ * video site, and scheduled links stay hidden.
  *
  * The same source drives the builder's preview (see `runTick`), so both behave identically.
  */
 
-/** Shows or hides scheduled blocks and updates countdowns. Reads only `data-` attributes. */
-export const TICK_SRC = `function tick(document){var now=Date.now(),i,s=document.querySelectorAll("[data-from],[data-until]");for(i=0;i<s.length;i++){var a=+s[i].getAttribute("data-from")||0,b=+s[i].getAttribute("data-until")||Infinity;s[i].hidden=!(now>=a&&now<b)}var c=document.querySelectorAll("[data-cd]");for(i=0;i<c.length;i++){var el=c[i],t=+el.getAttribute("data-cd")-now,g=el.querySelector(".cd__grid"),d=el.querySelector(".cd__done");if(!g||!d)continue;if(t<=0){g.hidden=true;d.hidden=false;continue}g.hidden=false;d.hidden=true;var v={d:Math.floor(t/864e5),h:Math.floor(t/36e5)%24,m:Math.floor(t/6e4)%60,s:Math.floor(t/1e3)%60};for(var k in v){var n=g.querySelector('[data-u="'+k+'"]'),x=String(v[k]);if(x.length<2)x="0"+x;if(n&&n.textContent!==x)n.textContent=x}}}`;
+/**
+ * Shows or hides scheduled blocks and updates countdowns. Reads only `data-` attributes. The date
+ * of a countdown changes to the clock of the visitor: "UTC" helps nobody to be on time.
+ */
+export const TICK_SRC = `function tick(document){var now=Date.now(),i,s=document.querySelectorAll("[data-from],[data-until]");for(i=0;i<s.length;i++){var a=+s[i].getAttribute("data-from")||0,b=+s[i].getAttribute("data-until")||Infinity;s[i].hidden=!(now>=a&&now<b)}var c=document.querySelectorAll("[data-cd]");for(i=0;i<c.length;i++){var el=c[i],t=+el.getAttribute("data-cd")-now,g=el.querySelector(".cd__grid"),d=el.querySelector(".cd__done"),w=el.querySelector(".cd__date time");if(w&&!w.title){w.title=w.textContent;try{w.textContent=new Date(t+now).toLocaleString(document.documentElement.lang||[],{dateStyle:"long",timeStyle:"short"})}catch(e){}}if(!g||!d)continue;if(t<=0){g.hidden=true;d.hidden=false;continue}g.hidden=false;d.hidden=true;var v={d:Math.floor(t/864e5),h:Math.floor(t/36e5)%24,m:Math.floor(t/6e4)%60,s:Math.floor(t/1e3)%60};for(var k in v){var n=g.querySelector('[data-u="'+k+'"]'),x=String(v[k]);if(x.length<2)x="0"+x;if(n&&n.textContent!==x)n.textContent=x}}}`;
 
 /**
  * Click-to-load video. Until the visitor presses play there is no iframe and no request to the

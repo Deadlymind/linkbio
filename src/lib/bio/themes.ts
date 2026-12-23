@@ -198,6 +198,7 @@ export function cloneTheme(theme: Theme): Theme {
     fonts: { ...theme.fonts },
     spacing: { ...theme.spacing },
     animation: { ...theme.animation },
+    ...(theme.classic ? { classic: true } : {}),
   };
 }
 
@@ -215,6 +216,6 @@ const equal = (a: unknown, b: unknown): boolean => {
 
 /** Whether two themes look the same. A picture that is kept but not shown does not count. */
 export function sameLook(a: Theme, b: Theme): boolean {
-  const look = ({ background, colors, button, fonts, animation }: Theme) => ({ background: { ...background, imageId: background.type === "image" ? background.imageId : null }, colors, button, fonts, animation });
+  const look = ({ background, colors, button, fonts, animation, classic }: Theme) => ({ background: { ...background, imageId: background.type === "image" ? background.imageId : null }, colors, button, fonts, animation, classic: Boolean(classic) });
   return equal(look(a), look(b));
 }

@@ -6,10 +6,10 @@
  * end every text is measured against everything it can stand on.
  */
 import { contrast, lowest, readableOn } from "./color";
-import { backgroundSamples, baseBackground, readableTheme } from "./look";
+import { backgroundSamples, baseBackground, buttonSurfaces, READABLE, readableAlternative, readableTheme, underButtons } from "./look";
 import { fromLch, toLch } from "./oklch";
 import type { PatternKind } from "./patterns";
-import { cloneTheme } from "./themes";
+import { cloneTheme, sameLook } from "./themes";
 import type { AvatarShape, Background, ButtonShape, ButtonStyle, Theme } from "./types";
 
 export interface Look {
@@ -105,13 +105,13 @@ function apart(a: string, b: string): number {
   return Math.hypot(l - m, c * Math.cos((h * Math.PI) / 180) - d * Math.cos((i * Math.PI) / 180), c * Math.sin((h * Math.PI) / 180) - d * Math.sin((i * Math.PI) / 180));
 }
 
-/** The same hue, lighter or darker, until it stands out from the ground by this much. */
-function standOut(colour: string, ground: string, least: number): string {
+/** The same hue, lighter or darker, until it stands out from everything behind it by this much. */
+function standOut(colour: string, grounds: readonly string[], least: number): string {
   const [l, c, h] = toLch(colour);
-  const dark = contrast(ground, "#ffffff") > contrast(ground, "#000000");
+  const dark = lowest("#ffffff", grounds) > lowest("#000000", grounds);
   for (let step = 0; step <= 24; step++) {
     const next = clear(l + (dark ? 0.03 : -0.03) * step, c, h);
-    if (contrast(next, ground) >= least) return next;
+    if (lowest(next, grounds) >= least) return next;
   }
   return dark ? "#ffffff" : "#111111";
 }
@@ -226,6 +226,20 @@ function ground(roll: Dice, colours: Palette, before: Background, heading: strin
 /** The label for a button of this colour: first in one of the page's own colours. */
 const label = (button: string, own: readonly string[]) => own.find((one) => contrast(one, button) >= 5) ?? readableOn(button);
 
+/** A line has to differ this much from the page to be seen. */
+const LINE = 1.5;
+const isHollow = (style: ButtonStyle) => style === "outline" || style === "soft";
+/** Whether a filling can be told from everything that lies behind it. */
+const stands = (colour: string, grounds: readonly string[]) => grounds.every((one) => apart(colour, one) > 0.09);
+
+/** Whether people see that there is a button: by its line or veil, by its filling, or by what is around that. */
+function buttonShows(theme: Theme): boolean {
+  const { button, colors } = theme;
+  const grounds = underButtons(theme);
+  if (isHollow(button.style)) return lowest(colors.buttonBg, grounds) >= LINE;
+  return stands(colors.buttonBg, grounds) || (button.style === "shadow" && lowest(colors.shadow, grounds) >= LINE) || (button.style === "sticker" && stands("#ffffff", grounds));
+}
+
 /** The look that belongs to this number. The same number always gives the same look. */
 export function remix(seed: number, current: Look, locks: Locks = {}): Look {
   const roll = dice(seed);
@@ -249,51 +263,70 @@ export function remix(seed: number, current: Look, locks: Locks = {}): Look {
   const behind = ground(roll, colours, before.background, fonts.heading);
   const gap = roll.one([10, 12, 14, 16, 18]);
 
-  const button = locks.shapes ? before.button : { style, shape };
-  const background = locks.background ? before.background : behind;
-  const backdrop = locks.background ? baseBackground(before) : colours.ground;
-  if (locks.background && !locks.colours && lowest(colours.text, backgroundSamples(before)) < 7) {
-    // New colours on the old ground: a light text for a dark page would only turn grey on a light one.
-    const [, , hue] = toLch(colours.text);
-    colours.text = fromLch(contrast(backdrop, "#ffffff") > contrast(backdrop, "#000000") ? [0.96, 0.03, hue] : [0.25, 0.08, hue]);
-  }
-  const accent = locks.colours ? colours.accent : standOut(colours.accent, backdrop, 1.5);
-  // Buttons without a filling show their colour as a line or a veil: that has to stand out from the page.
-  const hollow = button.style === "outline" || button.style === "soft";
-  let buttonBg = colours.button;
-  if (!locks.colours) {
-    if (button.style === "outline") buttonBg = colours.text;
-    else if (button.style === "soft") buttonBg = accent;
-    // One button may be highlighted. It has to look different from the others, and all of them from the page.
-    else buttonBg = [colours.button, "#ffffff", colours.text].find((one) => apart(one, backdrop) > 0.09 && apart(one, accent) > 0.14) ?? colours.text;
-  }
-  const buttonText = hollow ? colours.text : locks.colours && contrast(before.colors.buttonText, buttonBg) >= 4.5 ? before.colors.buttonText : label(buttonBg, [colours.text, colours.ground, "#ffffff"]);
-
-  const theme = readableTheme({
+  /** What is locked goes into the new look letter by letter. */
+  const make = (background: Background, kind: ButtonStyle, colors: Theme["colors"]): Theme => ({
     preset: "remix",
-    background: { ...background, imageId: before.background.imageId },
-    colors: { text: colours.text, accent, buttonBg, buttonText, shadow: contrast(colours.shadow, backdrop) < 1.5 ? colours.text : colours.shadow },
-    button,
+    background: locks.background ? before.background : background,
+    colors: locks.colours ? before.colors : colors,
+    button: locks.shapes ? before.button : { style: kind, shape },
     fonts,
     spacing: { ...before.spacing, gap: locks.shapes ? before.spacing.gap : gap },
     animation: before.animation,
+    // The small things of the classic design are a matter of type and colours.
+    ...(before.classic && (locks.type || locks.colours) ? { classic: true } : {}),
   });
-  return { theme, avatarShape: locks.shapes ? current.avatarShape : avatarShape };
+  const done = (theme: Theme): Look => ({ theme, avatarShape: locks.shapes ? current.avatarShape : avatarShape });
+
+  if (locks.colours) {
+    // No colour may give way here. So the ground and the buttons are chosen by whether everything can be read as well as before.
+    const texts = (theme: Theme) => lowest(theme.colors.text, backgroundSamples(theme));
+    const labels = (theme: Theme) => lowest(theme.colors.buttonText, buttonSurfaces(theme));
+    const [least, leastLabel] = [Math.min(READABLE, texts(before)), Math.min(READABLE, labels(before))];
+    const grounds: Background[] = [behind, { ...behind, type: "color", sheet: false }, before.background];
+    const kinds = new Set<ButtonStyle>([style, "fill", "sticker", "shadow", "outline", "soft"]);
+    const tries = grounds.flatMap((one) => [...kinds].map((kind) => make(one, kind, before.colors)));
+    return done(tries.find((one) => texts(one) >= least && labels(one) >= leastLabel && buttonShows(one)) ?? make(before.background, before.button.style, before.colors));
+  }
+
+  const page = make(behind, style, before.colors);
+  const samples = backgroundSamples(page);
+  const grounds = underButtons(page);
+  let { text } = colours;
+  if (locks.background) {
+    // New colours on the old ground: a light text for a dark page would only turn grey on a light one.
+    if (lowest(text, samples) < 7) text = fromLch(lowest("#ffffff", samples) > lowest("#000000", samples) ? [0.96, 0.03, toLch(text)[2]] : [0.25, 0.08, toLch(text)[2]]);
+    text = readableAlternative(text, samples) ?? (lowest("#ffffff", samples) > lowest("#000000", samples) ? "#ffffff" : "#000000");
+  }
+  const accent = standOut(colours.accent, grounds, LINE);
+  const shadow = lowest(colours.shadow, grounds) < LINE ? text : colours.shadow;
+  const dressed = (kind: ButtonStyle): Theme => {
+    // Buttons without a filling show their colour as a line or a veil. Of the others one may be highlighted: it has to look different from them, and all of them from the page.
+    const buttonBg = kind === "outline" ? text : kind === "soft" ? accent : ([colours.button, "#ffffff", text].find((one) => stands(one, grounds) && apart(one, accent) > 0.14) ?? text);
+    return make(behind, kind, { text, accent, buttonBg, buttonText: isHollow(kind) ? text : label(buttonBg, [text, colours.ground, "#ffffff"]), shadow });
+  };
+  const wanted = locks.shapes ? before.button.style : style;
+  if (!locks.background) return done(readableTheme(dressed(wanted)));
+  const theme = dressed(wanted);
+  const surfaces = buttonSurfaces(theme);
+  const buttonText = readableAlternative(theme.colors.buttonText, surfaces);
+  if (!buttonText && !locks.shapes) return done(dressed("fill"));
+  return done({ ...theme, colors: { ...theme.colors, buttonText: buttonText ?? (lowest("#ffffff", surfaces) > lowest("#000000", surfaces) ? "#ffffff" : "#000000") } });
 }
 
 const hueOf = (theme: Theme) => toLch(baseBackground(theme));
 
 /** Like remix, but never a look that could be taken for the one before. */
 export function surprise(seed: number, current: Look, locks: Locks = {}): Look {
-  let look = remix(seed, current, locks);
   const [l, c, h] = hueOf(current.theme);
-  for (let more = 1; more < 12; more++) {
+  let other: Look | null = null;
+  for (let more = 0; more < 24; more++) {
+    const look = remix((seed + more * 7919) >>> 0, current, locks);
+    if (sameLook(look.theme, current.theme) && look.avatarShape === current.avatarShape) continue;
     const [nextL, nextC, nextH] = hueOf(look.theme);
-    const apart = Math.abs((((nextH - h) % 360) + 540) % 360 - 180);
-    const colours = locks.colours || locks.background || Math.abs(nextL - l) > 0.25 || (apart > 45 && Math.max(c, nextC) > 0.03);
-    const type = locks.type || look.theme.fonts.heading !== current.theme.fonts.heading;
-    if (colours && type) break;
-    look = remix((seed + more * 7919) >>> 0, current, locks);
+    const turned = Math.abs((((nextH - h) % 360) + 540) % 360 - 180);
+    const colours = locks.colours || locks.background || Math.abs(nextL - l) > 0.25 || (turned > 45 && Math.max(c, nextC) > 0.03);
+    if (colours && (locks.type || look.theme.fonts.heading !== current.theme.fonts.heading)) return look;
+    other ??= look;
   }
-  return look;
+  return other ?? remix(seed, current, locks);
 }

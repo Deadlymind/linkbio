@@ -64,11 +64,67 @@ describe("contact and video links", () => {
     ["link", "example.com/contact", "", "https://example.com/contact"],
   ] as const)("%s", (kind, value, message, href) => expect(contactHref({ kind, value, message })).toBe(href));
 
+  it("puts the subject of the page in the place of one that came with the address", () => {
+    const mail = (value: string, message = "") => contactHref({ kind: "email", value, message });
+    expect(mail("mailto:me@example.com?subject=Old&cc=you@example.com", "New one")).toBe("mailto:me@example.com?cc=you@example.com&subject=New%20one");
+    expect(mail("mailto:me@example.com?subject=Old")).toBe("mailto:me@example.com?subject=Old");
+  });
+
   it("knows the ways to write a video", () => {
     for (const url of ["https://youtu.be/aqz-KE-bpKQ?t=4", "https://www.youtube.com/watch?v=aqz-KE-bpKQ&list=x", "m.youtube.com/shorts/aqz-KE-bpKQ"]) expect(parseVideo(url)?.embedUrl).toBe("https://www.youtube-nocookie.com/embed/aqz-KE-bpKQ?autoplay=1&rel=0");
     expect(parseVideo("https://vimeo.com/76979871/abcdef1234")?.embedUrl).toBe("https://player.vimeo.com/video/76979871?autoplay=1&dnt=1&h=abcdef1234");
     for (const url of ["https://youtube.com/@example", "https://youtube.com.evil.example/watch?v=aqz-KE-bpKQ", 'https://youtu.be/"><script>'])
       expect(parseVideo(url)).toBeNull();
+  });
+});
+
+// Worked out by hand from the dialling rules of each country. What is dialled from abroad has the country code and no zero behind it.
+describe("phone numbers", () => {
+  const call = (value: string) => contactHref({ kind: "phone", value, message: "" });
+
+  it.each([
+    ["+49 (0)30 123456", "+4930123456"],
+    ["+44 (0)20 7946 0958", "+442079460958"],
+    ["+49 030 123456", "+4930123456"],
+    ["0049 30 123456", "+4930123456"],
+    ["(+49) 170 1234567", "+491701234567"],
+    // In Italy the zero belongs to the number, from abroad as well.
+    ["+39 (0)6 1234 5678", "+390612345678"],
+    ["+39 06 1234 5678", "+390612345678"],
+    ["030/123456", "030123456"],
+    ["(030) 12 34-56", "030123456"],
+    ["Tel.: +33 1 23 45 67 89", "+33123456789"],
+    ["tel:+33123456789", "+33123456789"],
+    ["+٤٩ ٣٠ ١٢٣٤٥٦", "+4930123456"],
+    ["＋８１ ９０ １２３４ ５６７８", "+819012345678"],
+    ["+1 555 123 4567 ext. 12", "+15551234567"],
+    ["+1 (555) 123-4567 x89", "+15551234567"],
+    ["1-800-FLOWERS", "18003569377"],
+    ["+49 30 123456, +49 170 1234567", "+4930123456"],
+    ["030 123456 / 0170 1234567", "030123456"],
+    ["112", "112"],
+  ])("dials %s", (written, dialled) => {
+    expect(call(written)).toBe(`tel:${dialled}`);
+    expect(contactHref({ kind: "sms", value: written, message: "" })).toBe(`sms:${dialled}`);
+  });
+
+  it("reads them the same way where any address may stand", () => {
+    expect(safeUrl("+49 (0)30 123456")).toBe("tel:+4930123456");
+    expect(safeUrl("030/123456")).toBe("tel:030123456");
+    expect(safeUrl("tel:+49 (0)30 123456")).toBe("tel:+4930123456");
+    expect(safeUrl("sms:+49 (0)170 1234567?body=Hi")).toBe("sms:+491701234567?body=Hi");
+    // A date and a pair of years are no numbers to call.
+    for (const text of ["2019 - 2024", "12.05.2026", "24/12/2026"]) expect(safeUrl(text), text).toBe("");
+  });
+
+  it.each(["call me maybe", "+49 30", "12", "+49 30 CALLME", "1234567890123456789"])("does not dial %j", (value) => expect(call(value)).toBe(""));
+
+  it("needs the country code for WhatsApp, which knows no other numbers", () => {
+    const chat = (value: string) => contactHref({ kind: "whatsapp", value, message: "" });
+    expect(chat("+49 (0)170 1234567")).toBe("https://wa.me/491701234567");
+    expect(chat("49 170 1234567")).toBe("https://wa.me/491701234567");
+    expect(chat("0170 1234567")).toBe("");
+    expect(chat("030 123456")).toBe("");
   });
 });
 
@@ -84,6 +140,17 @@ describe("campaign tags", () => {
   it("keeps what is in the address, letter by letter", () => {
     expect(tagged("https://example.com/?q=a%20b&utm_source=poster#top", { ...on, medium: "", name: "", each: false })).toBe("https://example.com/?q=a%20b&utm_source=poster#top");
     expect(tagged("https://example.com/?q=a%20b#top", { ...on, medium: "", name: "", each: false })).toBe("https://example.com/?q=a%20b&utm_source=instagram#top");
+  });
+
+  it("cuts a long word between two letters, never through one", () => {
+    // This letter takes two places, and the sixtieth place was in the middle of one.
+    const name = `a${"𠮷".repeat(70)}`;
+    expect(tagged("https://example.com/", { ...on, source: "x", medium: "", name: "" }, name)).toBe(`https://example.com/?utm_source=x&utm_content=${encodeURIComponent(`a${"𠮷".repeat(59)}`)}`);
+    expect(tagged("https://example.com/", { ...on, source: name, medium: name, name })).toMatch(/^https:\/\/example\.com\/\?utm_source=a%F0/);
+  });
+
+  it("leaves chats alone, which have no statistics", () => {
+    for (const href of ["https://wa.me/491701234567?text=Hi", "https://t.me/example_name"]) expect(tagged(href, on, "x")).toBe(href);
   });
 
   it("leaves everything alone that is no web address, and all of them while switched off", () => {

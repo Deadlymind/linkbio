@@ -1,13 +1,14 @@
 /** Everything worth telling somebody before their page goes out. */
 import { plural, t } from "@/i18n";
 import { contrast, lowest } from "./color";
-import { backgroundSamples, buttonSurfaces, READABLE, readableAlternative, readableTheme } from "./look";
 import { getFont, lettersFor } from "./fonts";
 import { pageLinks } from "./links";
+import { backgroundSamples, bodyColours, buttonSurfaces, READABLE, readableAlternative, readableTheme, underTexts } from "./look";
+import { readPhone } from "./phone";
 import { pageDescription, renderPage, wordsOf } from "./render";
-import { getArt, paints } from "./stickers";
-import type { Block, PageDoc, Theme } from "./types";
-import { checkUrl } from "./url";
+import type { PageDoc, Theme } from "./types";
+import { checkUrl, safeUrl } from "./url";
+import { cardEmail } from "./vcard";
 
 export interface ContrastReport {
   /** The lowest ratio on everything the text can stand on. */
@@ -46,8 +47,6 @@ export interface Issue {
   where: "blocks" | "style" | "page";
 }
 
-const holdsText = (block: Block) => block.type === "header" || block.type === "text";
-
 /** Letters on the page that its bundled fonts do not have, one sentence for each font. */
 export function strangeLetters(doc: PageDoc): string[] {
   const { heading, body } = doc.theme.fonts;
@@ -59,28 +58,30 @@ export function strangeLetters(doc: PageDoc): string[] {
   });
 }
 
+/** Where the links of the examples lead: to example.com and its like, to an email address there, or to an account called "example". */
+const SAMPLE = /^https?:\/\/(?:[^/?#]*\.)?example\.|^mailto:[^?]*@(?:[^?]*\.)?example\.|^https?:\/\/[^/?#]+\/(?:in\/|artist\/)?@?example\/?(?:[?#]|$)/;
+
 export function reviewDoc(doc: PageDoc): Issue[] {
   const issues: Issue[] = [];
   const add = (level: Issue["level"], where: Issue["where"], message: string, blockId?: string) => issues.push({ level, where, message, blockId });
 
-  for (const link of pageLinks(doc)) {
-    if (link.problem) add("error", "blocks", link.url.trim() ? `${link.label}: ${link.problem}` : link.problem, link.blockId);
+  const about = (name: string, what: string) => t("{name}: {what}", { name, what });
+  const links = pageLinks(doc);
+  for (const link of links) {
+    if (link.problem) add("error", "blocks", link.url.trim() ? about(link.label, link.problem) : link.problem, link.blockId);
     else if (link.twin !== null) add("info", "blocks", t("{first} and {second} lead to the same address.", { first: link.twin, second: link.label }), link.blockId);
-    else if (link.hint) add("info", "blocks", `${link.label}: ${link.hint}`, link.blockId);
+    else if (link.hint) add("info", "blocks", about(link.label, link.hint), link.blockId);
   }
+  const samples = links.filter((link) => !link.problem && SAMPLE.test(safeUrl(link.url)));
+  if (samples.length) add("warning", "blocks", plural(samples.length, "{count} link still has a made-up address from an example.", "{count} links still have made-up addresses from an example."), samples[0].blockId);
 
   const button = buttonContrast(doc.theme);
   if (!button.pass) add("warning", "style", t("Button text is hard to read (contrast {ratio}:1, 4.5:1 is recommended).", { ratio: button.ratio.toFixed(1) }));
   const text = textContrast(doc.theme);
   if (!text.pass) add("warning", "style", t("Page text is hard to read on the background (contrast {ratio}:1).", { ratio: text.ratio.toFixed(1) }));
 
-  // A sticker behind a text is part of its background.
-  const types = new Map(doc.blocks.map((block) => [block.id, block]));
-  for (const one of doc.stickers) {
-    const art = one.behind && one.art && one.size >= 80 ? getArt(one.art) : undefined;
-    const on = types.get(one.on);
-    if (!art || (one.on !== "profile" && !(on && holdsText(on) && on.visible))) continue;
-    if (contrast(doc.theme.colors.text, paints(art, one.colour, one.second)["1"]) < READABLE) add("warning", "style", t("A sticker behind a text makes it hard to read. Give the sticker another colour or move it away."), one.on);
+  for (const one of underTexts(doc)) {
+    if (bodyColours(one).some((colour) => contrast(doc.theme.colors.text, colour) < READABLE)) add("warning", "style", t("A sticker behind a text makes it hard to read. Give the sticker another colour or move it away."), one.on);
   }
 
   for (const message of strangeLetters(doc)) add("info", "style", message);
@@ -94,6 +95,8 @@ export function reviewDoc(doc: PageDoc): Issue[] {
     if (b.type === "grid" && !b.items.some((one) => one.assetId)) add("info", "blocks", t("An image grid is empty and will be left out."), b.id);
     if (b.type === "grid" && b.items.some((one) => one.assetId && !one.alt.trim())) add("warning", "blocks", t("Some grid images have no description for screen readers."), b.id);
     if (b.type === "vcard" && ![b.firstName, b.lastName, b.org].some((one) => one.trim())) add("error", "blocks", t("The save-contact button needs at least a name or a company."), b.id);
+    if (b.type === "vcard" && b.phone.trim() && !readPhone(b.phone).numbers.length) add("warning", "blocks", t("The phone number on the contact card is not valid and is left out."), b.id);
+    if (b.type === "vcard" && b.email.trim() && !cardEmail(b)) add("warning", "blocks", t("The email address on the contact card is not valid and is left out."), b.id);
     if (b.type === "faq" && b.items.some((one) => !one.q.trim() && one.a.trim())) add("warning", "blocks", t("An answer without a question is left out of the page."), b.id);
     if (b.type === "countdown" && Date.parse(b.target) < now) add("info", "blocks", t('The countdown "{name}" is over and shows its last words.', { name }), b.id);
     if (b.type !== "link") continue;
@@ -112,7 +115,7 @@ export function reviewDoc(doc: PageDoc): Issue[] {
     if (settings.socialImageId) add("warning", "page", t("The social preview image needs the page address to work. Set it under “Page”."));
   } else {
     const checked = checkUrl(settings.url, { webOnly: true });
-    if (!checked.ok) add("error", "page", `${t("Page address")}: ${checked.message}`);
+    if (!checked.ok) add("error", "page", about(t("Page address"), checked.message));
   }
   if (settings.campaign.on && !settings.campaign.source.trim()) add("warning", "page", t("Campaign tags are switched on, but the source is empty. Most statistics ignore tags without a source."));
   if (settings.noindex) add("info", "page", t("Search engines are asked to leave this page out."));

@@ -44,11 +44,12 @@ Pages and pictures never leave the device. Pictures are read with the File API a
 
 Next.js 16 as a static export, React 19, TypeScript and plain CSS. Dragging rows uses dnd-kit, the ZIP fflate, the QR code qrcode-generator, and the icons come from Lucide.
 
-- **One renderer.** `renderPage(doc, options)` writes the page on the phone, the small phones on the home page and the exported file. A preview cannot differ from its file.
+- **One renderer.** `renderPage(doc, options)` writes the page on the phone, the small phones on the home page and the exported file. The browser tests hold the preview against the file in all twelve outfits at three widths.
 - **Stickers belong to a block.** Their place is a share of the block's width and height plus a distance in pixels. On a narrow screen `across()` keeps those that stand beside the column in sight.
 - **Remix** (`remix.ts`) mixes colours in OKLCH, picks shapes and fonts that go together, and then measures each text against the worst spot behind it: both ends of a gradient, every colour of a pattern, a photo below its veil. Tests run it two thousand times.
 - **Nothing runs that should not.** Only `http`, `https`, `mailto`, `tel` and `sms` reach a page. All text is escaped, imported files are rebuilt field by field, and the exported file carries a strict Content-Security-Policy. The page works without JavaScript. A small script is added only for a countdown, a timed link or a video, and the policy allows it by its hash.
-- **Old pages.** `normalize.ts` turns any stored or imported page into a whole one. A page from the first version is part of the tests.
+- **Old pages.** `normalize.ts` turns any stored or imported page into a whole one. A page from the first version is part of the tests, next to the file the first version made of it: it still has to look the same, part by part.
+- **Two designs.** The classic design runs at the same address and keeps its pages under its own names. `classic.ts` only reads them. What is new or changed there is copied when the builder opens, and a page that was changed on both sides stays on both.
 
 ```
 src/

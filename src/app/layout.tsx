@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Rethink_Sans } from "next/font/google";
 import localFont from "next/font/local";
 import { Shell } from "@/components/site/shell";
+import { DesignArrives } from "@/design/arrive";
 import { Arrive } from "@/kit/Arrive";
 import { siteConfig } from "@/lib/site";
 import { LanguageRuntime } from "./language";
@@ -40,6 +41,9 @@ export const viewport: Viewport = {
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="en" suppressHydrationWarning className={`${rethink.variable} ${bagel.variable}`}>
+      <head>
+        <DesignArrives here="new" />
+      </head>
       <body>
         <Arrive />
         <HeadingFonts />

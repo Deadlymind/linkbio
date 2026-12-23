@@ -3,12 +3,13 @@ import { Menu } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { LanguageMenu } from "@/app/language";
+import { DesignSwitch } from "@/design/DesignSwitch";
 import { LoadoutButton } from "@/kit";
 import { pages } from "@/lib/site";
 import { closeFlyout, Flyout } from "./flyout";
 import { ThemeButton } from "./theme-button";
 
-/** The same row on every page: name, pages, language, theme, all apps. On a phone the pages fold into a menu. */
+/** The same row on every page: name, pages, design, language, theme, all apps. On a phone the pages and the design fold into a menu. */
 export function SiteHeader() {
   const here = usePathname();
   const links = (className?: string) => (
@@ -24,15 +25,17 @@ export function SiteHeader() {
     <header className="site-head">
       <Link href="/" className="brand" translate="no">
         {/* eslint-disable-next-line @next/next/no-img-element -- a small SVG that is its own best size */}
-        <img src="/icon.svg" alt="" width={34} height={34} />
+        <img src="/kit/icons/linkbio.svg" alt="" width={34} height={34} />
         LinkBio
       </Link>
       {links()}
       <div className="site-tools">
+        <DesignSwitch here="new" />
         <LanguageMenu />
         <ThemeButton />
         <Flyout className="icon-button pages-button" label="Menu" title="Menu" sheetClass="pages" button={<Menu size={23} aria-hidden="true" />}>
           {links("choice")}
+          <DesignSwitch here="new" row className="choice" />
         </Flyout>
         <LoadoutButton />
       </div>

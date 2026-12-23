@@ -7,7 +7,7 @@ import { fontStack, getFont } from "./fonts";
 import { loadImage } from "./images";
 import { patternPicture } from "./patterns";
 import { pageTitle } from "./render";
-import { getArt, stickerSvg } from "./stickers";
+import { getArt, paints, stickerSvg } from "./stickers";
 import type { AvatarShape, PageDoc, Sticker } from "./types";
 import { prettyUrl } from "./url";
 
@@ -118,7 +118,12 @@ export async function shareCard(doc: PageDoc): Promise<HTMLCanvasElement> {
   const back = await loadImage(await backgroundPicture(doc));
   const cover = Math.max(CARD_WIDTH / back.naturalWidth, CARD_HEIGHT / back.naturalHeight);
   ctx.imageSmoothingQuality = "high";
-  ctx.drawImage(back, (CARD_WIDTH - back.naturalWidth * cover) / 2, (CARD_HEIGHT - back.naturalHeight * cover) / 2, back.naturalWidth * cover, back.naturalHeight * cover);
+  // Blurred like on the page. The picture goes over the edges, or the blur would make them pale.
+  const blur = theme.background.type === "image" ? Math.round(theme.background.blur * 1.5) : 0;
+  const [wide, high] = [back.naturalWidth * cover + blur * 4, back.naturalHeight * cover + blur * 4];
+  if (blur) ctx.filter = `blur(${blur}px)`;
+  ctx.drawImage(back, (CARD_WIDTH - wide) / 2, (CARD_HEIGHT - high) / 2, wide, high);
+  ctx.filter = "none";
   if (theme.background.type === "image") {
     ctx.globalAlpha = theme.background.overlayOpacity / 100;
     ctx.fillStyle = theme.background.overlay;
@@ -163,7 +168,7 @@ export async function shareCard(doc: PageDoc): Promise<HTMLCanvasElement> {
     ctx.save();
     ctx.translate(flip(x, 0), y);
     ctx.rotate((turn * Math.PI) / 180);
-    ctx.fillStyle = readableOn(one.colour || art.colours[0]);
+    ctx.fillStyle = paints(art, one.colour, one.second).on;
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     let letters = art.word.tall * (size / 100);
@@ -187,6 +192,12 @@ export async function shareCard(doc: PageDoc): Promise<HTMLCanvasElement> {
     ctx.clip();
     ctx.drawImage(picture, x + (size - picture.naturalWidth * fit) / 2, y + (size - picture.naturalHeight * fit) / 2, picture.naturalWidth * fit, picture.naturalHeight * fit);
     ctx.restore();
+    if (profile.avatarRing) {
+      ctx.strokeStyle = colors.accent;
+      ctx.lineWidth = 8;
+      outline(ctx, profile.avatarShape, x - 14, y - 14, size + 28);
+      ctx.stroke();
+    }
   }
   const front = stickers.filter((one) => !one.behind).slice(0, avatar ? PLACES.length : 1);
   for (const [at, one] of front.entries()) {
@@ -232,15 +243,15 @@ export async function shareCard(doc: PageDoc): Promise<HTMLCanvasElement> {
     y += gap;
     ctx.font = small(30, 700);
     const [text] = wrap(address, width - 64, 1, measure);
-    const wide = measure(text) + 64;
+    const pill = measure(text) + 64;
     ctx.fillStyle = colors.accent;
     ctx.beginPath();
-    ctx.roundRect(rtl ? edge - wide : edge, y, wide, 68, theme.button.shape === "square" ? 4 : 34);
+    ctx.roundRect(rtl ? edge - pill : edge, y, pill, 68, theme.button.shape === "square" ? 4 : 34);
     ctx.fill();
     ctx.fillStyle = readableOn(colors.accent);
     ctx.direction = "ltr";
     ctx.textAlign = "center";
-    ctx.fillText(text, (rtl ? edge - wide : edge) + wide / 2, y + 45);
+    ctx.fillText(text, (rtl ? edge - pill : edge) + pill / 2, y + 45);
   }
   return canvas;
 }

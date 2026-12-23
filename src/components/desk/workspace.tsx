@@ -63,7 +63,7 @@ const ACCEPTED = ".png,.jpg,.jpeg,.webp,.gif,.svg,.avif,.json,.csv,.tsv,.txt,.md
 function Kept({ keeping }: { keeping: Keeping }) {
   const [text, Icon] = {
     opening: ["Opening your page…", Loader],
-    untouched: ["An example, yours from the first change on", null],
+    untouched: ["Saved from your first change on", null],
     saving: ["Saving…", Loader],
     saved: ["Saved in this browser", Check],
     refused: ["Not saved. Download a backup.", CloudAlert],

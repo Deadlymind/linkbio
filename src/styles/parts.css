@@ -100,7 +100,7 @@
   border-radius: 24%;
   background: none;
   cursor: grab;
-  touch-action: none;
+  touch-action: pan-y pinch-zoom;
 }
 .held:hover {
   box-shadow: 0 0 0 2px rgb(255 255 255 / 0.85), 0 0 0 3.5px rgb(58 15 43 / 0.55);
@@ -113,9 +113,18 @@
 .held:active {
   cursor: grabbing;
 }
+.held.is-picked {
+  touch-action: none;
+}
 /* Behind the texts, so that a press on a button there reaches the button. */
 .held.is-behind {
   pointer-events: none;
+}
+/* A finger scrolls the page through its stickers. A tap picks one, and only that one can be carried. */
+@media (pointer: coarse) {
+  .held:not(.is-picked) {
+    pointer-events: none;
+  }
 }
 .held-corner {
   position: absolute;

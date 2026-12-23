@@ -1,9 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { addSticker, blockRoom, changeSticker, copyBlock, dressAs, hasRoom, insertBlocks, lookOf, makeSticker, moveBlock, newBlock, pictureBlocks, removeBlock, replaceUrl, restack, sameAs, wearLook } from "./edit";
+import { contrast } from "./color";
 import { getExample } from "./examples";
 import { pageLinks } from "./links";
 import { MAX_BLOCKS, MAX_STICKERS, normalizeDoc } from "./normalize";
-import { getPreset } from "./themes";
+import { remix } from "./remix";
+import { getArt, paints } from "./stickers";
+import { getPreset, THEMES } from "./themes";
 import type { Asset, PageDoc } from "./types";
 
 const page = (): PageDoc => getExample("illustrator")!.build();
@@ -117,6 +120,21 @@ describe("changes to a page", () => {
     // The photo of another page is not on this one.
     const photo = { ...before.theme, background: { ...before.theme.background, type: "image" as const, imageId: "elsewhere" } };
     expect(wearLook(doc, { theme: photo, avatarShape: "circle" }).theme.background.type).toBe("color");
+  });
+
+  it("keeps texts readable on the shapes behind them, in every outfit and after every remix", () => {
+    const lime = { ...makeSticker("blob", spot), colour: "#cdef45", size: 240 };
+    const board = { ...makeSticker("checks", spot), colour: "#ffd52e", second: "#ffffff", size: 220 };
+    const doc = addSticker(addSticker(page(), lime), board);
+    const worst = (now: PageDoc) => Math.min(...now.stickers.slice(-2).flatMap((one) => Object.values(paints(getArt(one.art!)!, one.colour, one.second)).slice(0, one.art === "checks" ? 2 : 1).map((colour) => contrast(now.theme.colors.text, colour))));
+    for (const { id } of THEMES) expect(worst(dressAs(doc, id)), id).toBeGreaterThanOrEqual(4.5);
+    for (let seed = 0; seed < 300; seed++) expect(worst(wearLook(doc, remix(seed, lookOf(doc)))), String(seed)).toBeGreaterThanOrEqual(4.5);
+    // What can be read on keeps the colour somebody chose, and so does everything while the colours are locked.
+    expect(dressAs(doc, "picnic").stickers.at(-2)).toEqual(lime);
+    expect(wearLook(doc, remix(3, lookOf(doc), { colours: true })).stickers).toEqual(doc.stickers);
+    // Small ones, those in front and pictures are no ground for a text.
+    const cat = { ...makeSticker("cat", spot), behind: true };
+    expect(dressAs(addSticker(page(), cat), "midnight").stickers.at(-1)).toEqual(cat);
   });
 
   it("repairs an address wherever a block holds it", () => {

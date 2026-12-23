@@ -2,7 +2,7 @@ import { t } from "@/i18n";
 import { tagged } from "./campaign";
 import { readableOn } from "./color";
 import { pageCss } from "./css";
-import type { Alphabet, FontDef } from "./fonts";
+import { type Alphabet, type FontDef, getFont } from "./fonts";
 import { getPlatform, iconSvg } from "./icons";
 import { baseBackground } from "./look";
 import { pageText } from "./page-copy";
@@ -306,7 +306,7 @@ function stickersOn(ctx: Ctx, on: string): string {
     .filter((one) => one.on === on)
     .map((one) => {
       const art = one.art ? getArt(one.art) : undefined;
-      const inner = art ? stickerSvg(art, { colour: one.colour, second: one.second, text: one.text, bare: one.bare }) : img(ctx, one.assetId, "").replace(' loading="lazy"', "");
+      const inner = art ? stickerSvg(art, { colour: one.colour, second: one.second, text: one.text, bare: one.bare, wide: getFont(doc.theme.fonts.heading).wide }) : img(ctx, one.assetId, "").replace(' loading="lazy"', "");
       if (!inner) return "";
       const cls = ["st", one.behind && "st--back", art?.group === "shapes" && "st--flat", !art && !one.bare && "st--cut"].filter(Boolean).join(" ");
       const place = [`left:${across(one, opts.mode === "mini" ? "390px" : "100vw")}`, `top:calc(${one.v * 100}% + ${one.y}px)`, `--s:${one.size}px`, one.turn ? `--r:${one.turn}deg` : "", one.flip ? "--f:-1" : ""].filter(Boolean).join(";");

@@ -376,8 +376,8 @@ export function wordWidth(text: string): number {
   return Math.max(0.6, width);
 }
 
-/** The size at which the word fits its place on the sticker. */
-export const wordSize = (art: Art, text: string): number => (art.word ? Math.round(Math.min(art.word.tall, art.word.width / wordWidth(text)) * 10) / 10 : 0);
+/** The size at which the word fits its place on the sticker. `wide` says how much wider than usual the letters of the typeface are. */
+export const wordSize = (art: Art, text: string, wide = 1): number => (art.word ? Math.floor(Math.min(art.word.tall, art.word.width / (wordWidth(text) * Math.max(1, wide))) * 10) / 10 : 0);
 
 const INK = "#3a0f2b";
 
@@ -401,6 +401,8 @@ export interface StickerLook {
   attrs?: string;
   /** Style of the word. Pages use their heading font. */
   font?: string;
+  /** How wide the letters of that font are, see `wide` in fonts.ts. */
+  wide?: number;
 }
 
 /** A sticker as SVG text. */
@@ -415,7 +417,7 @@ export function stickerSvg(art: Art, look: StickerLook = {}): string {
     : "";
   const text = art.word ? Array.from(look.text?.trim() || art.word.text).slice(0, WORD_MAX).join("") : "";
   const word = art.word && !look.wordless
-    ? `<text x="${art.word.x}" y="${art.word.y}" text-anchor="middle" dominant-baseline="central" fill="${colours.on}" font-size="${wordSize(art, text)}"${look.font ? ` style="${look.font}"` : ""}>${escape(text)}</text>`
+    ? `<text x="${art.word.x}" y="${art.word.y}" text-anchor="middle" dominant-baseline="central" fill="${colours.on}" font-size="${wordSize(art, text, look.wide)}"${look.font ? ` style="${look.font}"` : ""}>${escape(text)}</text>`
     : "";
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"${look.attrs ? ` ${look.attrs}` : ""}><g stroke-linecap="round" stroke-linejoin="round">${rim}${art.body.map(draw).join("")}${(art.inside ?? []).map(draw).join("")}</g>${word}</svg>`;
 }
