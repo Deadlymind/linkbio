@@ -144,6 +144,16 @@ main {
     padding-block: 12px;
   }
 }
+/* Outside English the names of the pages are longer. There the pages and the design are in the menu on tablets, too. */
+@media (max-width: 900px) {
+  html:not([lang="en"]) .site-head > nav,
+  html:not([lang="en"]) .site-tools .ld-design {
+    display: none;
+  }
+  html:not([lang="en"]) .site-tools .pages-button {
+    display: inline-grid;
+  }
+}
 /* A narrow phone keeps all four buttons. The name gets smaller, and at last only the mark is left. */
 @media (max-width: 379px) {
   .site-head {
