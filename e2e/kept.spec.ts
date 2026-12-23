@@ -59,7 +59,8 @@ test("a page of the classic design comes over, follows its changes, and never wr
   await openDesk(page);
   expect(await names(page)).toEqual(["My own kiln"]);
   expect(await classicStore(page)).toBe(there);
-  expect(problems).toEqual([]);
+  // The plain text from which the old pages were stored names no icon, so the browser asked for one by itself.
+  expect(problems.filter((one) => !one.includes("/favicon.ico"))).toEqual([]);
 });
 
 test("pages that this design kept under the old names on its first evening are there too", async ({ page }) => {

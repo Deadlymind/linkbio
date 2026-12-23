@@ -6,7 +6,7 @@ import { getArt } from "@/lib/bio/stickers";
 import type { PageDoc, Sticker } from "@/lib/bio/types";
 import { useLocale } from "@/use-locale";
 import { frameHtml, paint, paintTime, renderPreview } from "./frame";
-import { type Box, boxOf, gapAt, offsetFrom, partOf, type Spot, spotAt, stickerOf } from "./place";
+import { type Box, boxOf, freePlace, gapAt, offsetFrom, partOf, type Spot, spotAt, stickerOf } from "./place";
 import type { Addresses } from "./urls";
 
 /** "start" begins something that can be undone in one step, "go" carries it on, "once" is a step of its own. */
@@ -69,10 +69,6 @@ function signsOf(document: Document): Box[] {
   for (const one of document.querySelectorAll("img,svg")) if (!one.closest("[data-st]")) boxes.push(one.getBoundingClientRect());
   return boxes.map((box) => ({ left: box.left + left, top: box.top + top, width: box.width, height: box.height }));
 }
-
-/** How much of a square around a point is covered by these boxes, from 0 to 1 and above where they lie on each other. */
-const covered = (boxes: Box[], x: number, y: number, half: number): number =>
-  boxes.reduce((sum, box) => sum + Math.max(0, Math.min(x + half, box.left + box.width) - Math.max(x - half, box.left)) * Math.max(0, Math.min(y + half, box.top + box.height) - Math.max(y - half, box.top)), 0) / (4 * half * half);
 
 /** The page in its frame, and above it handles for the stickers. Its size comes from the CSS around it: --w, --h and --scale. */
 export function Stage({ ref, doc, addresses, title, selected = null, onSelect, picked = null, onPick, onSticker, onRemove }: Props) {
@@ -281,21 +277,10 @@ export function Stage({ ref, doc, addresses, title, selected = null, onSelect, p
       middle: (nth) => {
         const view = seen();
         if (!view) return null;
-        // Down both sides, where a sticker covers little: no text if that is possible, and none of the stickers that are there.
         const there = [...given.current, ...[...view.document.querySelectorAll("[data-st]")].map(boxOf).map((box) => ({ x: box.left + box.width / 2, y: box.top + box.height / 2 }))];
-        const signs = signsOf(view.document);
-        const sides = nth % 2 ? [46, view.width - 46] : [view.width - 46, 46];
-        let best = { x: sides[0], y: view.top + view.height / 2, cost: Infinity };
-        for (let down = 0.1; down < 0.91; down += 0.04) {
-          for (const x of sides) {
-            const y = view.top + view.height * down;
-            const room = Math.min(104, ...there.map((one) => Math.hypot(one.x - x, one.y - y)));
-            const cost = covered(signs, x, y, 42) * 4 + (1 - room / 104) * 3 + Math.abs(down - 0.42) / 2;
-            if (cost < best.cost) best = { x, y, cost };
-          }
-        }
-        given.current.push(best);
-        return spotAt(view.document, best.x, best.y);
+        const place = freePlace(view, signsOf(view.document), there, nth);
+        given.current.push(place);
+        return spotAt(view.document, place.x, place.y);
       },
       between: () => {
         const view = seen();

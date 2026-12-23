@@ -48,9 +48,12 @@ const wear = async (page: Page, outfit: string) => {
 async function compare(page: Page, visitor: Page): Promise<string[]> {
   const found: string[] = [];
   for (const width of [320, 390, 1280]) {
-    await page.locator(".middle .phone").evaluate((phone: HTMLElement, wide) => phone.style.setProperty("--w", String(wide)), width);
     await visitor.setViewportSize({ width, height: 800 });
-    await page.waitForTimeout(350);
+    // Behind another window a browser may leave a page as it was drawn last.
+    await page.bringToFront();
+    await page.locator(".middle .phone").evaluate((phone: HTMLElement, wide) => phone.style.setProperty("--w", String(wide)), width);
+    await expect.poll(() => inside(page).locator("body").evaluate((body) => body.ownerDocument.defaultView?.innerWidth)).toBe(width);
+    await page.waitForTimeout(150);
     found.push(...differences(await partsOf(inside(page).locator("body")), await partsOf(visitor.locator("body"))).map((one) => `${width}: ${one}`));
   }
   return found;
@@ -105,13 +108,17 @@ test("a page of the classic design looks the way it did there, on the phone and 
     found.push(...differences(was, is).map((one) => `${width}: ${one}`));
   }
   expect(found).toEqual([]);
-  expect(await compare(page, now)).toEqual([]);
   await now.setViewportSize({ width: 390, height: 844 });
   await shoot(now, "linkbio-same-classic", true);
+  // What has a date is in the preview all the time and in the file on its days. Everything else is the same.
+  await openBackup(page, { ...old, name: "Without a date", blocks });
+  const { visitor: undated } = await published(page, await exported(page));
+  expect(await compare(page, undated)).toEqual([]);
   // It has a new look as soon as somebody gives it one.
   await wear(page, "Midnight");
   const { visitor: dressed } = await published(page, await exported(page));
-  expect(differences(await partsOf(now.locator("body")), await partsOf(dressed.locator("body"))).length).toBeGreaterThan(5);
+  await dressed.setViewportSize({ width: 1280, height: 800 });
+  expect(differences(await partsOf(undated.locator("body")), await partsOf(dressed.locator("body"))).length).toBeGreaterThan(5);
 });
 
 test("the folder opens from a disk, with its fonts and its pictures", async ({ page }, info) => {
@@ -176,7 +183,7 @@ test("whatever somebody types stays text, in the preview and in the file", async
     for (const one of await visitor.locator("summary").all()) await one.click();
     expect(await visitor.evaluate(() => (window as { hit?: number }).hit)).toBeUndefined();
     expect(await page.evaluate(() => (window as { hit?: number }).hit)).toBeUndefined();
-    const card = decodeURIComponent((await visitor.locator("a[download]").getAttribute("href")) ?? "");
+    const card = decodeURIComponent((await visitor.locator("a[download]").getAttribute("href")) ?? "").replace(/^data:[^,]*,/, "");
     expect(card.match(/^(BEGIN|END|FN|N|ORG|TITLE):/gm)).toEqual(["BEGIN:", "N:", "FN:", "ORG:", "TITLE:", "END:"]);
     expect(asked).toEqual([]);
     expect(problems).toEqual([]);

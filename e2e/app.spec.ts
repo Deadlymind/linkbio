@@ -224,8 +224,8 @@ test.describe("on a phone, with a finger", () => {
     await title.fill("A zine for the bus");
     await expect.poll(async () => (await buttons(page))[0]).toBe("A zine for the bus");
     // The block that is being edited can be seen above the sheet.
-    const [edited, sheet] = [await spot(page, ".blk--sel"), await page.locator("#panel-left").boundingBox()];
-    expect(edited.y).toBeLessThan(sheet?.y ?? 0);
+    const sheet = await page.locator("#panel-left").boundingBox();
+    await expect.poll(async () => (await spot(page, ".blk--sel")).y).toBeLessThan((sheet?.y ?? 0) - 40);
     await shoot(page, "linkbio-desk-phone-edit");
     await page.getByRole("tab", { name: "Stickers" }).tap();
     await page.getByRole("button", { name: "Cat", exact: true }).tap();
@@ -255,15 +255,16 @@ test.describe("on a phone, with a finger that scrolls", () => {
   test.use({ viewport: sizes.phone, hasTouch: true, isMobile: true });
 
   type Place = { x: number; y: number };
-  /** The page goes up by so many pixels, as when somebody scrolls. */
-  const swipe = async (page: Page, { x, y }: Place, up: number) => {
+  /** A finger comes down, moves, rests for a moment and lets go. What that does is up to the page. */
+  const drag = async (page: Page, { x, y }: Place, to: Place) => {
     const finger = await page.context().newCDPSession(page);
-    await finger.send("Input.synthesizeScrollGesture", { x: Math.round(x), y: Math.round(y), yDistance: -up, gestureSourceType: "touch", speed: 900 });
-  };
-  const drag = async (page: Page, from: Place, to: Place) => {
-    const finger = await page.context().newCDPSession(page);
-    await finger.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [from] });
-    for (let step = 1; step <= 10; step++) await finger.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: from.x + ((to.x - from.x) * step) / 10, y: from.y + ((to.y - from.y) * step) / 10 }] });
+    await finger.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y }] });
+    for (let step = 1; step <= 10; step++) {
+      await page.waitForTimeout(16);
+      await finger.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: x + ((to.x - x) * step) / 10, y: y + ((to.y - y) * step) / 10 }] });
+    }
+    await page.waitForTimeout(150);
+    await finger.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [to] });
     await finger.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
   };
   /** Where the stickers are kept on the page, which scrolling must not change. */
@@ -289,7 +290,7 @@ test.describe("on a phone, with a finger that scrolls", () => {
       await page.waitForTimeout(300);
       const before = await places(page, title);
       const [start, one] = [await scrolled(), await handy(page, title)];
-      await swipe(page, one, 200);
+      await drag(page, one, { x: one.x, y: one.y - 200 });
       await expect.poll(scrolled).toBeGreaterThan(start + 100);
       expect(await places(page, title)).toEqual(before);
       await expect(page.locator(".held.is-picked")).toHaveCount(0);

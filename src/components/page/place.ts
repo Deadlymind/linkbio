@@ -44,6 +44,30 @@ export function offsetFrom(inside: Document, pinned: Pick<Spot, "on" | "h" | "v"
   return { x: Math.round(x - box.left - pinned.h * box.width), y: Math.round(y - box.top - pinned.v * box.height) };
 }
 
+/** How much of a square around a point is covered by these boxes, from 0 to 1, and above where they lie on each other. */
+const covered = (boxes: Box[], x: number, y: number, half: number): number =>
+  boxes.reduce((sum, box) => sum + Math.max(0, Math.min(x + half, box.left + box.width) - Math.max(x - half, box.left)) * Math.max(0, Math.min(y + half, box.top + box.height) - Math.max(y - half, box.top)), 0) / (4 * half * half);
+
+/**
+ * A place in view for a sticker that comes without a pointer. Words and pictures (`signs`) stay free wherever that is
+ * possible. Then it keeps away from the stickers that are there, and close to one of the sides, which take turns.
+ */
+export function freePlace(view: { width: number; top: number; height: number }, signs: Box[], there: { x: number; y: number }[], nth: number): { x: number; y: number } {
+  const half = 46;
+  const [low, high] = [view.top + Math.min(half, view.height / 2), view.top + view.height - Math.min(half, view.height / 2)];
+  let best = { x: view.width / 2, y: view.top + view.height / 2, cost: Infinity };
+  for (let y = low; y <= high; y += 10) {
+    for (let side = half; side <= view.width / 2; side += 10) {
+      for (const [turn, x] of [side, view.width - side].entries()) {
+        const near = Math.max(0, 1 - Math.min(...there.map((one) => Math.hypot(one.x - x, one.y - y))) / 104);
+        const cost = covered(signs, x, y, half) * 30 + near * 3 + (side * 2) / view.width + (turn === nth % 2 ? 0.1 : 0) + Math.abs((y - view.top) / view.height - 0.42) / 2;
+        if (cost < best.cost) best = { x, y, cost };
+      }
+    }
+  }
+  return { x: best.x, y: best.y };
+}
+
 /** The gap between two blocks next to a height on the page: the block below it, and where the line goes. */
 export function gapAt(inside: Document, y: number): { before: string | null; line: Box } {
   const blocks = partsOf(inside).filter(({ id }) => id !== "profile");
