@@ -2,8 +2,10 @@ import { strFromU8, unzipSync } from "fflate";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { wrap } from "./card";
 import { EXAMPLES, getExample } from "./examples";
-import { exportSingle, exportZip } from "./export";
+import { exportSingle, exportZip, reasonOf } from "./export";
 import v1 from "./fixtures/page-v1.json";
+import { FONTS } from "./fonts";
+import { ImageError } from "./images";
 import { composition, requests, shares } from "./measure";
 import { normalizeDoc } from "./normalize";
 import type { PageDoc } from "./types";
@@ -16,6 +18,33 @@ beforeEach(() => {
 });
 
 const page = () => getExample("illustrator")!.build();
+
+describe("an export that does not work", () => {
+  it("names the font that did not load, and works as soon as it does", async () => {
+    // One that no example wears: the others may have been read already.
+    const font = FONTS.find((one) => one.file && !EXAMPLES.some(({ build }) => Object.values(build().theme.fonts).includes(one.id)))!;
+    const plain = page();
+    const doc = { ...plain, theme: { ...plain.theme, fonts: { ...plain.theme.fonts, heading: font.id, body: font.id } } };
+    const working = fetch;
+    const failures = [
+      () => Promise.reject(new TypeError("Failed to fetch")),
+      () => Promise.resolve(new Response("Not found", { status: 404 })),
+    ];
+    for (const failure of failures) {
+      vi.stubGlobal("fetch", failure);
+      for (const make of [exportSingle, exportZip]) await expect(make(doc).then(() => "it worked", reasonOf)).resolves.toBe(`The font ${font.label} did not load. Check the connection and try again.`);
+    }
+    vi.stubGlobal("fetch", working);
+    expect((await exportSingle(doc)).html).toMatch(/^<!doctype html>/);
+  });
+
+  it("does not blame the connection for a picture, the memory or anything else", () => {
+    expect(reasonOf(new ImageError("broken"))).toBe("A picture on the page could not be read. Replace it or take it off the page.");
+    expect(reasonOf(new RangeError("Invalid string length"))).toBe("This browser has not enough memory for it. Smaller pictures help.");
+    expect(reasonOf(new Error("Not allowed"))).toBe("The browser says: Not allowed");
+    expect(reasonOf("stopped")).toBe("The browser says: stopped");
+  });
+});
 
 describe("the single file", () => {
   it("holds everything itself", async () => {

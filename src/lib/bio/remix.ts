@@ -110,8 +110,11 @@ function standOut(colour: string, grounds: readonly string[], least: number): st
   const [l, c, h] = toLch(colour);
   const dark = lowest("#ffffff", grounds) > lowest("#000000", grounds);
   for (let step = 0; step <= 24; step++) {
-    const next = clear(l + (dark ? 0.03 : -0.03) * step, c, h);
-    if (lowest(next, grounds) >= least) return next;
+    // The nearest shade, whichever way it lies: a pale colour on a bright page would turn grey on its way to a darker one.
+    for (const way of dark ? [0.03, -0.03] : [-0.03, 0.03]) {
+      const next = clear(l + way * step, c, h);
+      if (lowest(next, grounds) >= least) return next;
+    }
   }
   return dark ? "#ffffff" : "#111111";
 }

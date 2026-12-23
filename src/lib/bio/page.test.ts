@@ -6,10 +6,12 @@ import { setDictionary } from "@/i18n";
 import v1 from "./fixtures/page-v1.json";
 import { DEFAULT_CAMPAIGN } from "./campaign";
 import { reviewDoc } from "./checks";
+import { lowest } from "./color";
 import { createBlock, createDoc } from "./defaults";
 import { dressAs, lookOf, wearLook } from "./edit";
 import { EXAMPLES, getExample } from "./examples";
 import { fontPath, FONTS, getFont, lettersFor } from "./fonts";
+import { backgroundSamples } from "./look";
 import { requests } from "./measure";
 import { MAX_STICKERS, normalizeDoc, usedAssetIds } from "./normalize";
 import { remix } from "./remix";
@@ -225,6 +227,18 @@ describe("renderPage", () => {
     const preview = render(example, { mode: "preview" });
     expect(preview.body).toContain('data-id="profile"');
     expect(preview.script).toBe("");
+  });
+
+  it("draws the badge in the accent only where that stands out, else like the name", () => {
+    const doc = getExample("creator")!.build();
+    const drawn = { accent: 0, text: 0 };
+    for (let seed = 1; seed <= 150; seed++) {
+      const dressed = wearLook(doc, remix(seed, lookOf(doc)));
+      const colour = /\.vf\{[^}]*color:var\(--(accent|text)\)/.exec(render(dressed).html)![1] as keyof typeof drawn;
+      drawn[colour]++;
+      expect(lowest(dressed.theme.colors[colour], backgroundSamples(dressed.theme)), `look ${seed}`).toBeGreaterThanOrEqual(3);
+    }
+    expect(Math.min(drawn.accent, drawn.text)).toBeGreaterThan(0);
   });
 
   it("shows a place for blocks that are still empty, and leaves them out of the file", () => {

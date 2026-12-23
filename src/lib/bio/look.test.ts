@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { buttonContrast, repaired, textContrast } from "./checks";
 import { contrast, fixContrast, lowest, mix, readableOn, toRgb } from "./color";
-import { backgroundSamples, buttonFill, buttonSurfaces, cardFill, mutedText, readableAlternative } from "./look";
+import { backgroundSamples, buttonFill, buttonSurfaces, cardFill, mutedText, readableAlternative, underButtons } from "./look";
 import { fromLch, toLch } from "./oklch";
 import { PATTERNS, patternCss, patternPicture, patternSurfaces } from "./patterns";
 import { type Locks, type Look, remix, surprise } from "./remix";
@@ -145,6 +145,22 @@ describe("remix", () => {
       const next = surprise(seed * 97, look);
       expect(next.theme.fonts.heading === look.theme.fonts.heading && next.theme.background.color === look.theme.background.color).toBe(false);
       look = next;
+    }
+  });
+});
+
+describe("the accent of a new look", () => {
+  const outfits = [DEFAULT_THEME, ...THEMES.map((one) => one.theme)];
+  // Pale colours on bright gradients: once they were hard to see there, and later grey.
+  const pale = [795, 1267, 2378, 3075, 3441, 3730, 4597, 5652, 5980];
+
+  it("can be told from the page, and is no grey", () => {
+    for (const at of [...pale, ...Array.from({ length: 600 }, (_, one) => one)]) {
+      const { theme } = remix(at * 101 + 3, { theme: outfits[at % outfits.length], avatarShape: "circle" });
+      const { accent } = theme.colors;
+      expect(lowest(accent, underButtons(theme)), `look ${at}: ${accent}`).toBeGreaterThanOrEqual(1.5);
+      const [lightness, chroma] = toLch(accent);
+      expect(chroma >= 0.045 || lightness >= 0.9 || lightness <= 0.35, `look ${at}: ${accent}`).toBe(true);
     }
   });
 });
