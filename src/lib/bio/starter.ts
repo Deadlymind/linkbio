@@ -18,6 +18,12 @@ function mark<T extends object>(value: T, fields: string[]): T {
   return Object.keys(originals).length ? { ...value, [starter]: originals } : value;
 }
 
+/** The dictionaries hold a text of several lines as one. Where they do not know it, every line is looked up. */
+function spoken(source: string): string {
+  const whole = t(source);
+  return whole === source ? source.split("\n").map((line) => t(line)).join("\n") : whole;
+}
+
 function refresh<T extends object>(value: T, max = Infinity): T {
   const originals = (value as Tracked)[starter];
   if (!originals) return value;
@@ -33,7 +39,7 @@ function refresh<T extends object>(value: T, max = Infinity): T {
       continue;
     }
     const translated = field === "lang" ? locale() : field === "dir" ? (rtl() ? "rtl" : "ltr")
-      : Array.from(source.split("\n").map(line => t(line)).join("\n")).slice(0, max).join("");
+      : Array.from(spoken(source)).slice(0, max).join("");
     if (translated !== shown) {
       changed = true;
       updates[field] = translated;

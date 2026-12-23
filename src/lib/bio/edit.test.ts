@@ -1,10 +1,12 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
+import { setDictionary } from "@/i18n";
 import { addSticker, blockRoom, changeSticker, copyBlock, dressAs, hasRoom, insertBlocks, lookOf, makeSticker, moveBlock, newBlock, pictureBlocks, removeBlock, replaceUrl, restack, sameAs, wearLook } from "./edit";
 import { contrast } from "./color";
 import { getExample } from "./examples";
 import { pageLinks } from "./links";
 import { MAX_BLOCKS, MAX_STICKERS, normalizeDoc } from "./normalize";
 import { remix } from "./remix";
+import { refreshStarter } from "./starter";
 import { getArt, paints } from "./stickers";
 import { getPreset, THEMES } from "./themes";
 import type { Asset, PageDoc } from "./types";
@@ -147,5 +149,22 @@ describe("changes to a page", () => {
     for (const one of pageLinks(next)) if (one.better) next = replaceUrl(next, one.blockId, one.url, one.better);
     expect(pageLinks(next).filter((one) => one.problem)).toEqual([]);
     expect(pageLinks(next).map((one) => one.url)).toEqual(["https://example.com/a", "www.instagram.com/x", "https://example.com", "http://example.com"]);
+  });
+});
+
+describe("texts of an example in the language of the page", () => {
+  afterEach(() => setDictionary("en", {}));
+
+  it("are found as a whole, although they stand on several lines", () => {
+    // The dictionaries know no line breaks in English, only in the translation.
+    setDictionary("de", {
+      "I draw fruit with feelings. New sheet every first Friday.": "Ich zeichne Obst mit Gefühlen.\nNeuer Bogen an jedem ersten Freitag.",
+      "Zine fair, table 12": "Zine-Messe, Tisch 12",
+    });
+    const german = page();
+    expect(german.profile.bio).toBe("Ich zeichne Obst mit Gefühlen.\nNeuer Bogen an jedem ersten Freitag.");
+    expect(german.blocks.some((block) => "title" in block && block.title === "Zine-Messe, Tisch 12")).toBe(true);
+    setDictionary("en", {});
+    expect(refreshStarter(german).profile.bio).toBe("I draw fruit with feelings.\nNew sheet every first Friday.");
   });
 });
