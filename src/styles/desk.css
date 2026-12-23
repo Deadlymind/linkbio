@@ -1861,3 +1861,10 @@ body:has(.desk) {
     padding-inline: 8px;
   }
 }
+
+/* The names under the small pictures stay whole. */
+html:not([lang="en"]) .has-pictures label {
+  padding-inline: 2px;
+  font-size: 12.5px;
+  overflow-wrap: break-word;
+}
