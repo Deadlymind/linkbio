@@ -2,7 +2,7 @@
 import { useEffect, useState } from "react";
 import type { Asset } from "@/lib/bio/types";
 
-/** Pictures under short addresses, each made once. They are taken back when the page closes. */
+/** Pictures under short addresses, each made once. They are taken back when the page closes, once the last of them has been loaded. */
 export class Addresses {
   private made = new Map<Asset, string>();
 
@@ -30,6 +30,7 @@ export class Addresses {
 
 export function useAddresses(): Addresses {
   const [addresses] = useState(() => new Addresses());
-  useEffect(() => () => addresses.free(), [addresses]);
+  // A window that closes may still be loading its pictures.
+  useEffect(() => () => void setTimeout(() => addresses.free(), 10_000), [addresses]);
   return addresses;
 }
