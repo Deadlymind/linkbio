@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { ShieldCheck } from "lucide-react";
+import { DesignNote } from "@/design/DesignSwitch";
 
 export const metadata: Metadata = {
   title: "Privacy policy",
@@ -42,7 +43,7 @@ const sections: { title: string; body: string[] }[] = [
   {
     title: "Cookies and local storage",
     body: [
-      "LinkBio sets no cookies. It uses your browser's storage for two things only: your pages (IndexedDB) and small preferences such as light or dark mode and the last page you opened (local storage).",
+      "LinkBio uses your browser's storage for two things only: your pages (IndexedDB) and small preferences such as light or dark mode and the last page you opened (local storage).",
       "You can remove everything at any time by deleting pages in the builder or by clearing this site's data in your browser settings.",
     ],
   },
@@ -63,7 +64,7 @@ export default function PrivacyPage() {
     <div className="mx-auto max-w-3xl px-4 py-16 sm:px-6 sm:py-24">
       <p className="text-sm font-medium text-brand">Privacy</p>
       <h1 className="mt-2 text-4xl font-bold tracking-tight">Privacy policy</h1>
-      <p className="mt-3 text-sm text-muted-foreground">Last updated: December 19, 2026</p>
+      <p className="mt-3 text-sm text-muted-foreground">Last updated: December 23, 2026</p>
       <div className="mt-8 flex items-start gap-3 rounded-2xl border border-brand/30 bg-brand-soft/60 p-5">
         <ShieldCheck className="mt-0.5 size-5 shrink-0 text-brand" />
         <p className="text-[15px]">
@@ -75,6 +76,7 @@ export default function PrivacyPage() {
           <section key={s.title}>
             <h2 className="text-xl font-semibold tracking-tight">{s.title}</h2>
             <div className="mt-3 space-y-3 leading-relaxed text-muted-foreground">
+              {s.title === "Cookies and local storage" ? <DesignNote /> : null}
               {s.body.map((p) => (
                 <p key={p}>{p}</p>
               ))}
