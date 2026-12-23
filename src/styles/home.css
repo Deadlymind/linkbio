@@ -610,3 +610,20 @@
     justify-self: center;
   }
 }
+
+/* The hidden names of the outfits scroll with the row. Without this they stood outside of it and made the page 424 px
+   wider than a phone. */
+.tray .wardrobe {
+  position: relative;
+}
+
+/* Eleven letters, as in "Mitternacht" and "Cianografia", need a little more than the English names. */
+@media (min-width: 861px) {
+  html:not([lang="en"]) .table-outfits .wardrobe {
+    grid-template-columns: repeat(auto-fill, minmax(86px, 1fr));
+  }
+  html:not([lang="en"]) .table-outfits .wardrobe button > span:last-child {
+    font-size: 14px;
+    letter-spacing: -0.01em;
+  }
+}

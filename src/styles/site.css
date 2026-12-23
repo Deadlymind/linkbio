@@ -170,3 +170,11 @@ main {
     font-size: 0;
   }
 }
+
+/* "Конфиденциальность" stays whole in the menu of the smallest phones. */
+@media (max-width: 345px) {
+  html:not([lang="en"]) .pages .choice {
+    padding-inline: 14px;
+    font-size: 20px;
+  }
+}
