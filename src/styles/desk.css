@@ -1789,8 +1789,8 @@ html[dir="rtl"] :is(.desk, .window) strong[dir="auto"] {
   }
   .bar-export {
     margin-inline-start: 3px;
-    padding-inline: 11px;
-    font-size: 16px;
+    padding-inline: 9px;
+    font-size: 15px;
   }
   .bar-kept {
     position: absolute;
@@ -1847,5 +1847,17 @@ body:has(.desk) {
   .locks label:has(:checked),
   .tabs [aria-selected="true"] {
     outline: 3px solid Highlight;
+  }
+}
+/* Words for screen readers: from right to left their box of one pixel would otherwise lie beside the page. */
+.desk > .unseen {
+  inset-block-start: 1px;
+  inset-inline-start: 1px;
+}
+/* The buttons of the bar find room in every language on a phone of 360 px. */
+@media (min-width: 360px) and (max-width: 374px) {
+  .bar {
+    gap: 1px;
+    padding-inline: 8px;
   }
 }
