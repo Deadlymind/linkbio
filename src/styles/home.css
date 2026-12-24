@@ -321,6 +321,26 @@
     min-height: 54px;
   }
 }
+/* A small phone on its side: the tray keeps only what can be stuck on, and its button stands with the words again. */
+@media (max-width: 719px) and (max-height: 440px) {
+  .hero-do {
+    display: flex;
+    margin-block-start: 16px;
+  }
+  .tray {
+    padding-block: 0 calc(6px + env(safe-area-inset-bottom));
+  }
+  .tray-go {
+    display: none;
+  }
+  .tray ul {
+    height: 68px;
+    margin-block: 0;
+  }
+  .tray .sheet li {
+    width: 58px;
+  }
+}
 @media (max-width: 345px) {
   .hero .phone {
     --scale: 0.68;
